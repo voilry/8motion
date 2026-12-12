@@ -29,7 +29,7 @@ import {
 } from 'react-native-reanimated';
 
 import { colors } from '@/theme/colors';
-import { springs } from '@/theme/motion';
+import { springs, springConfig } from '@/theme/motion';
 import { RANK_FORM, coreOutline, type CoreFormId, type Rank } from './forms';
 import { liquidBody } from './liquid';
 import { useReducedMotion } from '../useReducedMotion';
@@ -110,7 +110,7 @@ export function Core({
 
   useLayoutEffect(() => {
     if (morph.value === 0) {
-      morph.value = withSpring(1, { stiffness: 200, damping: 22.6, mass: 1 }); // spatialSlow
+      morph.value = withSpring(1, springConfig(springs.spatialSlow));
     }
   }, [forms, morph]);
 
@@ -200,19 +200,11 @@ export function Core({
       onLongPress={onLongPress}
       onPressIn={() => {
         if (!reduceMotion) {
-          press.value = withSpring(0.96, {
-            stiffness: springs.spatialFast.stiffness,
-            damping: springs.spatialFast.damping,
-            mass: 1,
-          });
+          press.value = withSpring(0.96, springConfig(springs.spatialFast));
         }
       }}
       onPressOut={() => {
-        press.value = withSpring(1, {
-          stiffness: springs.spatialFast.stiffness,
-          damping: springs.spatialFast.damping,
-          mass: 1,
-        });
+        press.value = withSpring(1, springConfig(springs.spatialFast));
       }}
       accessibilityRole={onPress ? 'button' : 'image'}
       accessibilityLabel={accessibilityLabel ?? A11Y_LABEL[state]}

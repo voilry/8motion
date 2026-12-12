@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { colors } from '@/theme/colors';
@@ -25,10 +26,12 @@ export default function RootLayout() {
   }
 
   return (
-    <View style={styles.root}>
+    <GestureHandlerRootView style={styles.root}>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.space } }} />
-    </View>
+      <Stack
+        screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.space } }}
+      />
+    </GestureHandlerRootView>
   );
 }
 

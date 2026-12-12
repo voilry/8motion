@@ -36,6 +36,11 @@ export const springs = {
 
 export type SpringTokenName = keyof typeof springs;
 
+/** Strip a token down to what reanimated's withSpring accepts. */
+export function springConfig(token: SpringToken): { stiffness: number; damping: number; mass: number } {
+  return { stiffness: token.stiffness, damping: token.damping, mass: token.mass };
+}
+
 /** Choreography timings — design.md 8.3/8.5. Totals stay under the 2.5s cap. */
 export const motionTiming = {
   entranceRise: 16, // px elements rise while fading in

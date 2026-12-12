@@ -14,6 +14,8 @@ module.exports = {
     {
       displayName: 'app',
       preset: 'jest-expo',
+      // Resolves reanimated/worklets to their non-native JS implementations in Jest.
+      resolver: require.resolve('react-native-reanimated/jest/resolver'),
       testMatch: ['<rootDir>/src/**/*.test.tsx', '<rootDir>/app/**/*.test.tsx'],
       moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
     },
