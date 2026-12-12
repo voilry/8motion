@@ -1,10 +1,14 @@
 import type { ExpoConfig } from 'expo/config';
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const packageJson = require('./package.json') as { version: string };
+
 const config: ExpoConfig = {
   name: '8motion',
   slug: '8motion',
   scheme: '8motion',
-  version: '0.1.0',
+  version: packageJson.version,
+  description: 'The System — a personal game for your life, authored nightly by an AI director.',
   orientation: 'portrait',
   userInterfaceStyle: 'dark',
   platforms: ['android'],
@@ -30,6 +34,34 @@ const config: ExpoConfig = {
         imageWidth: 120,
       },
     ],
+    'expo-font',
+    'expo-secure-store',
+    'expo-sqlite',
+    [
+      'expo-notifications',
+      {
+        icon: './assets/notification-icon.png',
+        color: '#F5A524',
+        defaultChannel: 'system',
+      },
+    ],
+    'expo-background-task',
+    'react-native-health-connect',
+    'onnxruntime-react-native',
+    [
+      'expo-build-properties',
+      {
+        android: {
+          minSdkVersion: 26,
+          usesCleartextTraffic: false,
+          buildArchs: ['armeabi-v7a', 'arm64-v8a'],
+          enableMinifyInReleaseBuilds: true,
+        },
+      },
+    ],
+    './plugins/withSystemEyes',
+    './plugins/withReleaseSigning',
+    './plugins/withProguardRules',
   ],
   experiments: {
     typedRoutes: true,
