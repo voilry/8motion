@@ -65,7 +65,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check:design": "tsx scripts/check-design.ts",
-    "test": "jest --passWithNoTests",
+    "test": "TZ=America/New_York jest --passWithNoTests",
     "verify": "npm run typecheck && npm run lint && npm run check:design && npm test",
     "doctor": "expo-doctor",
     "postinstall": "patch-package"
