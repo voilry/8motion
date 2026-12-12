@@ -859,7 +859,7 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 - [ ] **T0.9 APK workflow** `build-apk.yml` (17.4) producing an APK artifact (debug-signed when no secrets). **Done when:** a manual run uploads an installable APK that launches.
 - [ ] **T0.10 Release signing and release workflow.** Implement `withReleaseSigning`, write `docs/RELEASING.md` (keytool command, base64 encoding, the four secrets, backup warning), add `release.yml` for `v*.*.*` tags. **Done when:** with secrets present, the artifact is signed with the release key (verify with `apksigner verify`), and without secrets the build still works.
 - [x] **T0.11 Design lint skeleton** `scripts/check-design.ts` with the rules in 16.4 and an allow-list file; wired into `verify` and CI. **Done when:** it fails on a deliberately bad sample and passes on the clean repo.
-- [ ] **T0.12 Seed the file map.** Update 5.2 with every file created so far. **Done when:** the map matches the tree.
+- [x] **T0.12 Seed the file map.** Update 5.2 with every file created so far. **Done when:** the map matches the tree.
 
 ---
 
@@ -1146,6 +1146,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | Q3 | Creating the release keystore and adding the four GitHub secrets | Debug-signed APK builds | Owner follows `docs/RELEASING.md` |
 | Q4 | Final tuning of penalty percentages, caps, odds and budgets | Proposed defaults in `constants.ts` | Playtesting |
 | Q5 | Whether to publish on Google Play | Sideload only (D-008) | Owner decision |
+| Q6 | On-device verification of the debug/release build (dev host has no emulator; CI builds the APK) | CI artifact + user's phone | Owner installs the artifact and confirms it launches |
 
 ---
 
@@ -1154,7 +1155,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 ### 23.1 Phase status
 | Phase | Scope | Status | Last updated |
 |---|---|---|---|
-| 0 | Bootstrap and infrastructure | not started | |
+| 0 | Bootstrap and infrastructure | in progress (CI green; APK build fixing) | 2026-12-12 |
 | 1 | Theme and design system | not started | |
 | 2 | Domain and engine | not started | |
 | 3 | Data and memory | not started | |
@@ -1169,13 +1170,23 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 
 ### 23.2 Session log (append, newest first)
 ```
-Date:
-Worked on (task ids):
-Done:
-Decisions made (ids):
+Date: 2026-12-12
+Worked on (task ids): T0.1-T0.6, T0.8-T0.12 (T0.7 blocked, see below)
+Done: repo scaffolded (expo SDK 58 android-only), deps installed, tooling
+  (tsc/eslint/jest/design lint), app.config.ts per 6.1 + plugin stubs, CI + APK
+  + release workflows, release signing plugin, file map seeded, CI green.
+Decisions made (ids): D-028 to D-034
 Problems / blockers:
-Next:
+  - Dev host is aarch64; x86-64 hermesc dies with SIGILL, so local Hermes/Gradle
+    builds are impossible here. All APK verification happens in CI.
+  - No Android device/emulator is reachable from this host, so T0.7 (dev build
+    launches) needs the user or a CI emulator to confirm. CI builds the APK.
+  - onnxruntime-react-native@1.24.3 broken under Gradle 9 (VersionNumber removed);
+    patched via patch-package.
+Next: confirm APK artifact from CI, then T0.7/T0.10 sign-off, then Phase 1.
 ```
+```
+
 
 ### 23.3 Design checklist results (T11.4) and audit notes (T11.7)
 *(Record per screen: pass or fail and fixes.)*
