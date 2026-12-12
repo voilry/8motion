@@ -1,17 +1,20 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors } from '@/theme/colors';
+import { Background } from '@/ui/Background';
 import { Text } from '@/ui/Text';
+import { colors } from '@/theme/colors';
 
 // Placeholder for the Space screen (Phase 5). T1.x builds the real thing.
 export default function SpacePlaceholder() {
   return (
-    <View style={styles.container}>
-      <View style={styles.core} />
-      <Text variant="displayL" tone="primary">
-        8motion
-      </Text>
-    </View>
+    <Background>
+      <View style={styles.container}>
+        <View style={styles.core} />
+        <Text variant="displayL" tone="primary">
+          8motion
+        </Text>
+      </View>
+    </Background>
   );
 }
 
@@ -21,7 +24,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 32,
-    backgroundColor: colors.space,
   },
   core: {
     width: 140,
