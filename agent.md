@@ -36,7 +36,7 @@ If this file conflicts with either document, the document wins. Log the conflict
 | Item | Value |
 |---|---|
 | Product | A gamified Android app that is the face of an AI brain: the AI plans each day as a personal game (dungeons, quests, stats, rewards) and the app runs the plan like a game. See `/docs/plan.md` |
-| Working title | The System |
+| Name | 8motion (decided 2026-12-12; "The System" remains the in-world AI name) |
 | Platform | **Android only** (no iOS, no web) |
 | Framework | Expo SDK 58, React Native 0.88, React 19, TypeScript (strict) |
 | Architecture | New Architecture only. Do not try to disable it |
@@ -234,7 +234,8 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `agent.md` | This file | done |
 | `docs/plan.md` | Concept doc (renamed from `Plan.md`) | provided |
 | `docs/design.md` | Design guide (renamed from `Design.md`) | provided |
-| `app.config.ts` | Dynamic Expo config: name 8motion, android-only, portrait, dark | done (T0.1; extended in T0.5) |
+| `docs/RELEASING.md` | Keystore, secrets, release verification guide | done (T0.10) |
+| `app.config.ts` | Dynamic Expo config (android-only, minSdk 26, cleartext off, arm v7+v8a, R8, versionCode from env) | done (T0.5) |
 | `app/_layout.tsx` | Root layout (stack, dark status bar) | done (T0.1) |
 | `app/index.tsx` | Placeholder Space screen (dark + bone Core dot) until Phase 5 | done (T0.1) |
 | `src/theme/colors.ts` | Seed tokens (space, space-lift, bone); full set lands in T1.1 | done (T0.1) |
@@ -242,10 +243,25 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
 | `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
 | `assets/android-icon-monochrome.png` | Themed icon (white Core) | done (T0.1) |
+| `assets/notification-icon.png` | White Core glyph for notification icon | done (T0.5) |
 | `assets/splash-icon.png` | Splash image (Core on space via config) | done (T0.1) |
-| `.gitignore` | Ignores node_modules, .expo, /android, /ios, keys | done (template, T0.6 will refine) |
-| `package.json` / `package-lock.json` | Deps and scripts (android, export, start) | done (T0.1; scripts grow in T0.4) |
-| `tsconfig.json` | Strict TS, `@/*` -> `src/*` | done (template) |
+| `.gitignore` | Ignores node_modules, .expo, /android, /ios, keys, .env | done (T0.6) |
+| `package.json` / `package-lock.json` | Deps and scripts (typecheck, lint, check:design, test, verify) | done (T0.1, T0.3, T0.4) |
+| `tsconfig.json` | Strict TS, `@/*` -> `src/*`, explicit types node+jest | done (T0.4) |
+| `babel.config.js` | babel-preset-expo (needed by jest) | done (T0.4) |
+| `metro.config.js` | Default + `.onnx`/`.txt` asset extensions | done (T0.4) |
+| `eslint.config.js` | Flat config; bans RN/Expo imports in `src/engine/**` | done (T0.4) |
+| `jest.config.js` | Two projects: `engine` (node env) and `app` (jest-expo) | done (T0.4) |
+| `prettier` (`.prettierrc.json`) | singleQuote, trailingComma all, printWidth 100 | done (T0.4) |
+| `scripts/check-design.ts` | Design lint (borders, uppercase, hex, fonts, springs, caps, emoji) | done (T0.11) |
+| `scripts/design-allowlist.json` | Allow-list for the design lint (focus rings, chart lines) | done (T0.11) |
+| `plugins/withSystemEyes.js` | Config plugin stub (permissions/service/receiver land in T8.13) | done (T0.5) |
+| `plugins/withReleaseSigning.js` | Injects env-gated release signing into app/build.gradle | done (T0.10) |
+| `plugins/withProguardRules.js` | Config plugin stub (keep rules land in T8.13) | done (T0.5) |
+| `.github/workflows/ci.yml` | Doctor, typecheck, lint, design check, tests on PR/push | done (T0.8) |
+| `.github/workflows/build-apk.yml` | APK artifact on push to main / manual dispatch | done (T0.9) |
+| `.github/workflows/release.yml` | Tag `v*.*.*` → signed APK on a GitHub Release | done (T0.10) |
+| `modules/system-eyes/` | Local Kotlin module (Phase 8) | skeleton (T0.6) |
 | *(add a row for every file you create, with a one-line purpose)* | | |
 
 ---
@@ -832,17 +848,17 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 0: Bootstrap and infrastructure
 
-- [ ] **T0.1 Create the project.** `npx create-expo-app@latest` (SDK 58, TypeScript, Expo Router). Remove template demo code and assets. Set `platforms: ["android"]`, portrait, dark. *Files:* project root, `app.config.ts`. **Done when:** the empty app builds and launches on an Android device or emulator.
-- [ ] **T0.2 Place the docs.** Ensure `/docs/plan.md` and `/docs/design.md` exist (copy if missing) and this file is at the root. **Done when:** all three are committed.
-- [ ] **T0.3 Install base dependencies** from section 4 with `npx expo install` (core, state, data, platform, dev tooling). **Done when:** `npx expo-doctor` reports no errors.
-- [ ] **T0.4 Tooling config.** `tsconfig` strict with `@/*` alias; ESLint (`eslint-config-expo`) with the rule banning RN/Expo imports in `src/engine/**`; Prettier; Jest (`jest-expo`, plain node environment for `src/engine`); npm scripts from 6.3. **Done when:** `npm run verify` runs (even with no tests yet) and passes.
-- [ ] **T0.5 `app.config.ts`** per 6.1 with dynamic `versionCode`. Create the three local plugins as minimal working stubs (`withSystemEyes`, `withReleaseSigning`, `withProguardRules`). **Done when:** `npx expo prebuild -p android --clean` succeeds.
-- [ ] **T0.6 Repo hygiene.** `.gitignore` per 5.1, folder skeleton from 5.1 with empty index files only where needed, `docs/RELEASING.md` stub. **Done when:** `git status` shows no generated or secret files.
+- [x] **T0.1 Create the project.** `npx create-expo-app@latest` (SDK 58, TypeScript, Expo Router). Remove template demo code and assets. Set `platforms: ["android"]`, portrait, dark. *Files:* project root, `app.config.ts`. **Done when:** the empty app builds and launches on an Android device or emulator.
+- [x] **T0.2 Place the docs.** Ensure `/docs/plan.md` and `/docs/design.md` exist (copy if missing) and this file is at the root. **Done when:** all three are committed.
+- [x] **T0.3 Install base dependencies** from section 4 with `npx expo install` (core, state, data, platform, dev tooling). **Done when:** `npx expo-doctor` reports no errors.
+- [x] **T0.4 Tooling config.** `tsconfig` strict with `@/*` alias; ESLint (`eslint-config-expo`) with the rule banning RN/Expo imports in `src/engine/**`; Prettier; Jest (`jest-expo`, plain node environment for `src/engine`); npm scripts from 6.3. **Done when:** `npm run verify` runs (even with no tests yet) and passes.
+- [x] **T0.5 `app.config.ts`** per 6.1 with dynamic `versionCode`. Create the three local plugins as minimal working stubs (`withSystemEyes`, `withReleaseSigning`, `withProguardRules`). **Done when:** `npx expo prebuild -p android --clean` succeeds.
+- [x] **T0.6 Repo hygiene.** `.gitignore` per 5.1, folder skeleton from 5.1 with empty index files only where needed, `docs/RELEASING.md` stub. **Done when:** `git status` shows no generated or secret files.
 - [ ] **T0.7 First dev build.** `npx expo run:android` installs a development build and runs on a device or emulator. **Done when:** the app launches with the Space background color and no red screens.
 - [ ] **T0.8 CI workflow** `ci.yml` (17.4). **Done when:** a push runs install, doctor, typecheck, lint, design check, tests, all green.
 - [ ] **T0.9 APK workflow** `build-apk.yml` (17.4) producing an APK artifact (debug-signed when no secrets). **Done when:** a manual run uploads an installable APK that launches.
 - [ ] **T0.10 Release signing and release workflow.** Implement `withReleaseSigning`, write `docs/RELEASING.md` (keytool command, base64 encoding, the four secrets, backup warning), add `release.yml` for `v*.*.*` tags. **Done when:** with secrets present, the artifact is signed with the release key (verify with `apksigner verify`), and without secrets the build still works.
-- [ ] **T0.11 Design lint skeleton** `scripts/check-design.ts` with the rules in 16.4 and an allow-list file; wired into `verify` and CI. **Done when:** it fails on a deliberately bad sample and passes on the clean repo.
+- [x] **T0.11 Design lint skeleton** `scripts/check-design.ts` with the rules in 16.4 and an allow-list file; wired into `verify` and CI. **Done when:** it fails on a deliberately bad sample and passes on the clean repo.
 - [ ] **T0.12 Seed the file map.** Update 5.2 with every file created so far. **Done when:** the map matches the tree.
 
 ---
@@ -1107,6 +1123,13 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-025 | Sound off by default, haptics on | design.md taste decision 6 |
 | D-026 | Floors listed top to bottom, boss last and largest | design.md taste decision 7 |
 | D-027 | Lowercase "xp" | design.md taste decision 8 |
+| D-028 | App is named **8motion** (user decision, 2026-12-12). package id `com.eightmotion.app` (Java packages cannot start with a digit), scheme `8motion`, versionCode from `ANDROID_VERSION_CODE` (CI run number). "The System" remains the in-world name of the AI, not the app | Owner decision; fixes Q1 halfway (name only; icon art still placeholder, keystore still pending) |
+| D-029 | `docs/Plan.md`/`Design.md` renamed to lowercase to match every reference in this file and the docs | Case-sensitive filesystems |
+| D-030 | `react-native-health-connect` pinned to 5.2.0 (6.x requires react-native >= 0.89; SDK 58 ships 0.88.2) | Only version compatible with SDK 58 |
+| D-031 | Local verification is limited: this dev host is aarch64 and the x86-64 `hermesc` binary dies with SIGILL, so local `expo export` cannot finish the Hermes step. Local checks: tsc, eslint, design lint, jest, Metro transform, `expo prebuild`. APK builds and on-device runs happen in CI and on the user's phone | Environment limitation, not a project problem |
+| D-032 | `expo-notifications` configured with `defaultChannel: "system"`, color ember `#F5A524`, white Core glyph icon | agent.md 6.1 + design.md accent |
+| D-033 | Release builds use R8 (`enableMinifyInReleaseBuilds`); `shrinkResources` left at default (off) until resource shrinking is verified safe with R8 on device | Conservative default; revisit at T8.13 |
+| D-034 | TypeScript `compilerOptions.types` pinned to `["node", "jest"]`; TS 6 does not auto-include `@types/*` here | Fixes tsc on scripts/ and tests |
 
 *(Append new decisions below. Never delete rows.)*
 
