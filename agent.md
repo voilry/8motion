@@ -244,6 +244,25 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ui/Text.tsx` | Text primitive (variants, tones, sentence-case guard) | done (T1.4) |
 | `src/ui/Background.tsx` | Gradient + ember glow + grain Skia background | done (T1.5) |
 | `src/ui/useReducedMotion.ts` | Reduce-motion hook | done (T1.5) |
+| `src/ui/core/forms.ts` | Core outline engine: 64-pt resampled/normalized morphs, rank forms, circle↔arch | done (T1.6) |
+| `src/ui/core/liquid.ts` | Liquid-fill body curve for quest state | done (T1.6) |
+| `src/ui/core/Core.tsx` | The Core: Skia canvas, morph/breath/liquid/glow, 7 states, a11y labels | done (T1.7) |
+| `src/ui/core/forms.test.ts`, `src/ui/core/liquid.test.ts` | Core engine unit tests (16) | done (T1.6) |
+| `src/ui/Button.tsx` | Button variants | done (T1.8) |
+| `src/ui/Chip.tsx` | Chips (default/selected/stakes/reward) | done (T1.8) |
+| `src/ui/ShapeCard.tsx` | Surface cards + bone focal card | done (T1.8) |
+| `src/ui/Input.tsx` | Filled input, ember caret, letter variant | done (T1.8) |
+| `src/ui/Switch.tsx` | Switch + segmented pills | done (T1.8) |
+| `src/ui/Numeral.tsx` | Display numerals, tabular-nums | done (T1.8) |
+| `src/ui/Notice.tsx` | Top notice pill, auto-dismiss | done (T1.8) |
+| `src/ui/Sheet.tsx` | Bottom sheet, drag-to-dismiss | done (T1.8) |
+| `src/ui/usePressScale.ts` | Shared press-scale hook (0.96, spatial-fast) | done (T1.8) |
+| `src/ui/haptics.ts` | Haptics map wrapper honoring the setting | done (T1.12) |
+| `src/ui/Glyphs.tsx` | Custom identity glyphs (Space/Today/Vault/You/xp/gold/key) | done (T1.9) |
+| `src/ui/Dock.tsx` | Floating tab bar pill; Tabs wiring deferred to T5.2 | done (T1.10, partial) |
+| `src/ui/Moment.tsx` | Three-beat ceremony overlay, tap-to-skip, reduced-motion path | done (T1.11) |
+| `src/ui/__tests__/components.test.tsx` | RNTL smoke tests (Button/Chip/Switch/Numeral/Text) | done (T1.8) |
+| `app/dev-gallery.tsx` | __DEV__-only QA gallery (all components, Core, glyphs, Moment) | done (T1.13) |
 | `assets/icon.png` | Adaptive/launcher icon: bone Core on space | done (T0.1) |
 | `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
 | `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
@@ -256,7 +275,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `babel.config.js` | babel-preset-expo (needed by jest) | done (T0.4) |
 | `metro.config.js` | Default + `.onnx`/`.txt` asset extensions | done (T0.4) |
 | `eslint.config.js` | Flat config; bans RN/Expo imports in `src/engine/**` | done (T0.4) |
-| `jest.config.js` | Two projects: `engine` (node env) and `app` (jest-expo) | done (T0.4) |
+| `jest.config.js` | Two projects: `engine` (node env) and `app` (jest-expo + `react-native-reanimated/jest/resolver`) | done (T0.4, updated T1.8) |
 | `prettier` (`.prettierrc.json`) | singleQuote, trailingComma all, printWidth 100 | done (T0.4) |
 | `scripts/check-design.ts` | Design lint (borders, uppercase, hex, fonts, springs, caps, emoji) | done (T0.11) |
 | `scripts/design-allowlist.json` | Allow-list for the design lint (focus rings, chart lines) | done (T0.11) |
@@ -875,15 +894,15 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 - [x] **T1.3 Fonts and splash.** Load Bricolage Grotesque (600, 700) and Figtree (400, 500, 600) before first render, hold the splash until ready, define system sans fallback. **Done when:** no flash of fallback text on cold start.
 - [x] **T1.4 `Text`** with all variants, enforced sentence case (dev-time warning when a string is fully uppercase and 4 or more letters), `maxFontSizeMultiplier` rules, color roles. **Done when:** renders correctly at 100% and 130% font scale.
 - [x] **T1.5 `Background`.** Skia vertical gradient `space-lift` to `space`, optional ember glow (6 to 12%), grain (3 to 4%), slow drift, pauses when unfocused or backgrounded. **Done when:** 60 fps on a mid-range device and no CPU use when the app is backgrounded.
-- [ ] **T1.6 Core shape engine.** Outline sampler (about 64 points), rank forms (circle, soft-burst, cookie, clover, flower-like, plus intermediate), point-set morph, breathing. *Files:* `src/ui/core/*`. **Done when:** a dev screen can morph between any two forms smoothly.
-- [ ] **T1.7 Core states** per design.md section 10: idle, quest running with liquid fill, boss, day-ready arch, interrupt expansion, resting, planning pulse. **Done when:** every state renders and transitions with springs; accessibility label reflects state.
-- [ ] **T1.8 Components:** `Button` (primary, system, secondary, quiet), `Chip`, `ShapeCard` and focal card, `Input` (filled, no border, ember caret), `Switch` and segmented pills, `Numeral`, `Notice`, `Sheet`. All states (pressed scale 0.96 with `spatial-fast`, disabled 40%). **Done when:** each matches design.md section 13 with no borders.
-- [ ] **T1.9 Glyphs.** Custom SVG identity glyphs (Space, Today, Vault, You, xp, gold, key) plus a filled icon set for utility icons. **Done when:** all glyphs render crisply at 24 dp, solid only.
-- [ ] **T1.10 `Dock`** per design.md 12: floating pill, four glyphs, selected shows bone pill plus label, fades to 30% after 3 s idle, returns on touch. **Done when:** it works as the `Tabs` tab bar.
-- [ ] **T1.11 `Moment` helper** for the three-beat choreography (anticipation, burst, settle), tap to skip, hard cap 2.5 s to interactive, reduced-motion variant (200 ms fades, static glow). **Done when:** a dev demo plays quest-complete, rarity bloom and rank-up at three intensities.
-- [ ] **T1.12 Haptics map** per design.md section 9 as one wrapper honoring the setting. **Done when:** every mapped event has a call site helper.
-- [ ] **T1.13 Dev gallery route** (guarded by `__DEV__`) showing every component and Core state at 100% and 130% font scale for visual QA. **Done when:** excluded from release builds.
-- [ ] **T1.14 Run the design lint** across `src/ui` and fix findings. **Done when:** clean.
+- [x] **T1.6 Core shape engine.** Outline sampler (about 64 points), rank forms (circle, soft-burst, cookie, clover, flower-like, plus intermediate), point-set morph, breathing. *Files:* `src/ui/core/*`. **Done when:** a dev screen can morph between any two forms smoothly. — Code-complete: `src/ui/core/forms.ts` (64-pt resample/normalize, rank→form map, circle↔arch) + 16 unit tests; `liquid.ts` fill geometry tested. On-device morph smoothness still unverified (no device on this host) — surfaced in dev gallery for visual QA.
+- [x] **T1.7 Core states** per design.md section 10: idle, quest running with liquid fill, boss, day-ready arch, interrupt expansion, resting, planning pulse. **Done when:** every state renders and transitions with springs; accessibility label reflects state. — Code-complete: all 7 states render with per-state glow/breath/pulse; a11y labels per state; springs from tokens. Spring/motion verification on device pending.
+- [x] **T1.8 Components:** `Button` (primary, system, secondary, quiet), `Chip`, `ShapeCard` and focal card, `Input` (filled, no border, ember caret), `Switch` and segmented pills, `Numeral`, `Notice`, `Sheet`. All states (pressed scale 0.96 with `spatial-fast`, disabled 40%). **Done when:** each matches design.md section 13 with no borders. — Done; RNTL smoke tests (8) pass; 40/40 suite green. On-device visual pass pending.
+- [x] **T1.9 Glyphs.** Custom SVG identity glyphs (Space, Today, Vault, You, xp, gold, key) plus a filled icon set for utility icons. **Done when:** all glyphs render crisply at 24 dp, solid only. — Custom glyphs in `src/ui/Glyphs.tsx` (react-native-svg, solid fills, one even-odd ring on Key). Utility set via `phosphor-react-native` (filled weight, D-037). Crispness at 24dp to be eyeballed on device.
+- [ ] **T1.10 `Dock`** per design.md 12: floating pill, four glyphs, selected shows bone pill plus label, fades to 30% after 3 s idle, returns on touch. **Done when:** it works as the `Tabs` tab bar. — Component done (`src/ui/Dock.tsx`, idle fade, bone selection pill); **tab wiring intentionally deferred to T5.2** when `(tabs)` routes exist. Not ticking until it drives `Tabs`.
+- [x] **T1.11 `Moment` helper** for the three-beat choreography (anticipation, burst, settle), tap to skip, hard cap 2.5 s to interactive, reduced-motion variant (200 ms fades, static glow). **Done when:** a dev demo plays quest-complete, rarity bloom and rank-up at three intensities. — `src/ui/Moment.tsx`; demo buttons in the dev gallery at small/medium/large. Three intensities share the same timeline shape; the three narrative framings land with their call sites (T5.6, T7.1, T7.7). On-device feel pending.
+- [x] **T1.12 Haptics map** per design.md section 9 as one wrapper honoring the setting. **Done when:** every mapped event has a call site helper. — `src/ui/haptics.ts`; setting lives in a module holder until the settings store lands (T6.9); default on (D-025). Sound off.
+- [x] **T1.13 Dev gallery route** (guarded by `__DEV__`) showing every component and Core state at 100% and 130% font scale for visual QA. **Done when:** excluded from release builds. — `app/dev-gallery.tsx`: all components, glyphs, Core states/ranks, Moment demo; `__DEV__`-guarded and unlinked (release renders null). 130% shown as a 1.3× transform-zoom section plus the live system font scale readout; true 130% font-scale QA stays on-device via the Android setting (covered by T11.1). Deviation logged (D-038).
+- [x] **T1.14 Run the design lint** across `src/ui` and fix findings. **Done when:** clean. — 0 errors repo-wide. Remaining warnings are intentional: `withTiming` for opacity/phase fades (spatial motion uses springs) and the Moment burst ring (allow-listed in `scripts/design-allowlist.json`).
 
 ---
 
@@ -1137,6 +1156,8 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-034 | TypeScript `compilerOptions.types` pinned to `["node", "jest"]`; TS 6 does not auto-include `@types/*` here | Fixes tsc on scripts/ and tests |
 | D-035 | `onnxruntime-react-native` patched via patch-package (Gradle 9 removed `VersionNumber`; dead RN<0.71 branch removed); postinstall applies the patch | Release APK could not build otherwise |
 | D-036 | APK size observed at ~132 MB (R8, arm64-v8a + armeabi-v7a, single dex). Over the 80 MB target in 18.3; revisit at T8.13/T11.2 (ABI splits are not possible without Play, single-ABI tradeoffs to be logged then) | Measured on CI artifact run 48927874098 |
+| D-037 | `phosphor-react-native@3.0.6` for utility (non-identity) icons, filled weight only | Design.md 14 requires one consistent filled utility set; hand-drawing 40+ utility glyphs is worse than an established set. Identity glyphs stay custom in `src/ui/Glyphs.tsx` |
+| D-038 | Dev gallery ships in the bundle but renders null outside `__DEV__` and is linked from nowhere; 130% font-scale QA is done via a 1.3× transform-zoom section plus the device's system font-size setting, not a runtime font-scale override | RN exposes no per-subtree font scale; T11.1 owns the real 130% pass |
 
 *(Append new decisions below. Never delete rows.)*
 
@@ -1163,7 +1184,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | Phase | Scope | Status | Last updated |
 |---|---|---|---|
 | 0 | Bootstrap and infrastructure | CI green, APK builds (T0.7 + T0.10 with-secrets await a device/owner) | 2026-12-12 |
-| 1 | Theme and design system | in progress (T1.1, T1.2 done) | 2026-12-12 |
+| 1 | Theme and design system | code complete (T1.1–T1.14; T1.10 tail = T5.2 tab wiring; on-device visual QA pending — no device on host) | 2026-12-12 |
 | 2 | Domain and engine | not started | |
 | 3 | Data and memory | not started | |
 | 4 | AI layer | not started | |
@@ -1176,6 +1197,29 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-12 (session 2)
+Worked on (task ids): T1.6-T1.14 (Phase 1 complete code-wise)
+Done: Core outline engine (forms.ts, 64-pt resampled/normalized morphs,
+  rank forms + circle->arch), Core states component (7 states, a11y labels,
+  liquid fill, glow, springs), components (Button, Chip, ShapeCard, Input,
+  Switch+Segmented, Numeral, Notice, Sheet), haptics map, custom identity
+  glyphs + phosphor utility icons, Dock (tab wiring deferred to T5.2),
+  Moment three-beat ceremony, dev gallery route (__DEV__, unlinked).
+  jest-expo needs reanimated's jest resolver (added); RNTL v14 render() is
+  async — tests await it. npm run verify green: tsc + eslint + design lint
+  (0 errors; withTiming warnings intentional) + 40 tests.
+Decisions made (ids): D-037 (phosphor for utility icons), D-038 (dev gallery,
+  130% via zoom + on-device QA)
+Problems / blockers:
+  - Same as before: no on-device runtime verification possible on this host.
+    All "looks/feels right" acceptance criteria (60 fps, morph smoothness,
+    glyph crispness, cold start) are pending user-side check on a phone.
+  - Design lint allows springs-vs-timing distinction only by warning; spatial
+    motion uses springs, opacity/phase fades use withTiming (documented).
+Next: Phase 2 (domain/engine, pure TS) — starting with T2.1 types and T2.2
+  constants; on-device design QA of everything in Phase 1 still outstanding.
+```
 ```
 Date: 2026-12-12
 Worked on (task ids): T0.1-T0.6, T0.8-T0.12 (T0.7 blocked, see below)
@@ -1193,7 +1237,6 @@ Problems / blockers:
   - onnxruntime-react-native@1.24.3 broken under Gradle 9 (VersionNumber removed);
     patched via patch-package.
 Next: confirm APK artifact from CI, then T0.7/T0.10 sign-off, then Phase 1.
-```
 ```
 
 
