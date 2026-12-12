@@ -240,6 +240,10 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `app/index.tsx` | Placeholder Space screen (dark + bone Core dot) until Phase 5 | done (T0.1) |
 | `src/theme/*.ts` | Full design tokens: colors, typography, radii, spacing, springs, shadows, index | done (T1.1, T1.2) |
 | `src/theme/__tests__/theme.test.ts` | Token snapshot guard + spring damping assertions | done (T1.2) |
+| `src/ui/fonts.ts` | Bundled font loading + splash hold/fallback | done (T1.3) |
+| `src/ui/Text.tsx` | Text primitive (variants, tones, sentence-case guard) | done (T1.4) |
+| `src/ui/Background.tsx` | Gradient + ember glow + grain Skia background | done (T1.5) |
+| `src/ui/useReducedMotion.ts` | Reduce-motion hook | done (T1.5) |
 | `assets/icon.png` | Adaptive/launcher icon: bone Core on space | done (T0.1) |
 | `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
 | `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
@@ -868,9 +872,9 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 - [x] **T1.1 Tokens.** Implement colors, type scale and families, radii, spacing, shadows exactly from design.md sections 4 to 7. *Files:* `src/theme/*`. **Done when:** every token in design.md exists with the same name and value; a unit test snapshot guards them.
 - [x] **T1.2 Motion tokens and spring helper.** `spring(stiffness, ratio)` returns `{stiffness, damping: 2×ratio×√stiffness, mass: 1}`; define the seven tokens from design.md 8.2. **Done when:** a test asserts damping values 34, 31, 22.6, 47.6, 123, 80, 56.6 (rounded).
-- [ ] **T1.3 Fonts and splash.** Load Bricolage Grotesque (600, 700) and Figtree (400, 500, 600) before first render, hold the splash until ready, define system sans fallback. **Done when:** no flash of fallback text on cold start.
-- [ ] **T1.4 `Text`** with all variants, enforced sentence case (dev-time warning when a string is fully uppercase and 4 or more letters), `maxFontSizeMultiplier` rules, color roles. **Done when:** renders correctly at 100% and 130% font scale.
-- [ ] **T1.5 `Background`.** Skia vertical gradient `space-lift` to `space`, optional ember glow (6 to 12%), grain (3 to 4%), slow drift, pauses when unfocused or backgrounded. **Done when:** 60 fps on a mid-range device and no CPU use when the app is backgrounded.
+- [x] **T1.3 Fonts and splash.** Load Bricolage Grotesque (600, 700) and Figtree (400, 500, 600) before first render, hold the splash until ready, define system sans fallback. **Done when:** no flash of fallback text on cold start.
+- [x] **T1.4 `Text`** with all variants, enforced sentence case (dev-time warning when a string is fully uppercase and 4 or more letters), `maxFontSizeMultiplier` rules, color roles. **Done when:** renders correctly at 100% and 130% font scale.
+- [x] **T1.5 `Background`.** Skia vertical gradient `space-lift` to `space`, optional ember glow (6 to 12%), grain (3 to 4%), slow drift, pauses when unfocused or backgrounded. **Done when:** 60 fps on a mid-range device and no CPU use when the app is backgrounded.
 - [ ] **T1.6 Core shape engine.** Outline sampler (about 64 points), rank forms (circle, soft-burst, cookie, clover, flower-like, plus intermediate), point-set morph, breathing. *Files:* `src/ui/core/*`. **Done when:** a dev screen can morph between any two forms smoothly.
 - [ ] **T1.7 Core states** per design.md section 10: idle, quest running with liquid fill, boss, day-ready arch, interrupt expansion, resting, planning pulse. **Done when:** every state renders and transitions with springs; accessibility label reflects state.
 - [ ] **T1.8 Components:** `Button` (primary, system, secondary, quiet), `Chip`, `ShapeCard` and focal card, `Input` (filled, no border, ember caret), `Switch` and segmented pills, `Numeral`, `Notice`, `Sheet`. All states (pressed scale 0.96 with `spatial-fast`, disabled 40%). **Done when:** each matches design.md section 13 with no borders.

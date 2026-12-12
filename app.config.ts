@@ -1,6 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const packageJson = require('./package.json') as { version: string };
 
 const config: ExpoConfig = {
