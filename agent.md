@@ -232,8 +232,20 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | Path | Purpose | Status |
 |---|---|---|
 | `agent.md` | This file | done |
-| `docs/plan.md` | Concept doc | provided |
-| `docs/design.md` | Design guide | provided |
+| `docs/plan.md` | Concept doc (renamed from `Plan.md`) | provided |
+| `docs/design.md` | Design guide (renamed from `Design.md`) | provided |
+| `app.config.ts` | Dynamic Expo config: name 8motion, android-only, portrait, dark | done (T0.1; extended in T0.5) |
+| `app/_layout.tsx` | Root layout (stack, dark status bar) | done (T0.1) |
+| `app/index.tsx` | Placeholder Space screen (dark + bone Core dot) until Phase 5 | done (T0.1) |
+| `src/theme/colors.ts` | Seed tokens (space, space-lift, bone); full set lands in T1.1 | done (T0.1) |
+| `assets/icon.png` | Adaptive/launcher icon: bone Core on space | done (T0.1) |
+| `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
+| `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
+| `assets/android-icon-monochrome.png` | Themed icon (white Core) | done (T0.1) |
+| `assets/splash-icon.png` | Splash image (Core on space via config) | done (T0.1) |
+| `.gitignore` | Ignores node_modules, .expo, /android, /ios, keys | done (template, T0.6 will refine) |
+| `package.json` / `package-lock.json` | Deps and scripts (android, export, start) | done (T0.1; scripts grow in T0.4) |
+| `tsconfig.json` | Strict TS, `@/*` -> `src/*` | done (template) |
 | *(add a row for every file you create, with a one-line purpose)* | | |
 
 ---
