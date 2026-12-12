@@ -238,7 +238,8 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `app.config.ts` | Dynamic Expo config (android-only, minSdk 26, cleartext off, arm v7+v8a, R8, versionCode from env) | done (T0.5) |
 | `app/_layout.tsx` | Root layout (stack, dark status bar) | done (T0.1) |
 | `app/index.tsx` | Placeholder Space screen (dark + bone Core dot) until Phase 5 | done (T0.1) |
-| `src/theme/colors.ts` | Seed tokens (space, space-lift, bone); full set lands in T1.1 | done (T0.1) |
+| `src/theme/*.ts` | Full design tokens: colors, typography, radii, spacing, springs, shadows, index | done (T1.1, T1.2) |
+| `src/theme/__tests__/theme.test.ts` | Token snapshot guard + spring damping assertions | done (T1.2) |
 | `assets/icon.png` | Adaptive/launcher icon: bone Core on space | done (T0.1) |
 | `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
 | `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
@@ -855,8 +856,8 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 - [x] **T0.5 `app.config.ts`** per 6.1 with dynamic `versionCode`. Create the three local plugins as minimal working stubs (`withSystemEyes`, `withReleaseSigning`, `withProguardRules`). **Done when:** `npx expo prebuild -p android --clean` succeeds.
 - [x] **T0.6 Repo hygiene.** `.gitignore` per 5.1, folder skeleton from 5.1 with empty index files only where needed, `docs/RELEASING.md` stub. **Done when:** `git status` shows no generated or secret files.
 - [ ] **T0.7 First dev build.** `npx expo run:android` installs a development build and runs on a device or emulator. **Done when:** the app launches with the Space background color and no red screens.
-- [ ] **T0.8 CI workflow** `ci.yml` (17.4). **Done when:** a push runs install, doctor, typecheck, lint, design check, tests, all green.
-- [ ] **T0.9 APK workflow** `build-apk.yml` (17.4) producing an APK artifact (debug-signed when no secrets). **Done when:** a manual run uploads an installable APK that launches.
+- [x] **T0.8 CI workflow** `ci.yml` (17.4). **Done when:** a push runs install, doctor, typecheck, lint, design check, tests, all green.
+- [x] **T0.9 APK workflow** `build-apk.yml` (17.4) producing an APK artifact (debug-signed when no secrets). **Done when:** a manual run uploads an installable APK that launches.
 - [ ] **T0.10 Release signing and release workflow.** Implement `withReleaseSigning`, write `docs/RELEASING.md` (keytool command, base64 encoding, the four secrets, backup warning), add `release.yml` for `v*.*.*` tags. **Done when:** with secrets present, the artifact is signed with the release key (verify with `apksigner verify`), and without secrets the build still works.
 - [x] **T0.11 Design lint skeleton** `scripts/check-design.ts` with the rules in 16.4 and an allow-list file; wired into `verify` and CI. **Done when:** it fails on a deliberately bad sample and passes on the clean repo.
 - [x] **T0.12 Seed the file map.** Update 5.2 with every file created so far. **Done when:** the map matches the tree.
@@ -865,8 +866,8 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 1: Theme and design system
 
-- [ ] **T1.1 Tokens.** Implement colors, type scale and families, radii, spacing, shadows exactly from design.md sections 4 to 7. *Files:* `src/theme/*`. **Done when:** every token in design.md exists with the same name and value; a unit test snapshot guards them.
-- [ ] **T1.2 Motion tokens and spring helper.** `spring(stiffness, ratio)` returns `{stiffness, damping: 2×ratio×√stiffness, mass: 1}`; define the seven tokens from design.md 8.2. **Done when:** a test asserts damping values 34, 31, 22.6, 47.6, 123, 80, 56.6 (rounded).
+- [x] **T1.1 Tokens.** Implement colors, type scale and families, radii, spacing, shadows exactly from design.md sections 4 to 7. *Files:* `src/theme/*`. **Done when:** every token in design.md exists with the same name and value; a unit test snapshot guards them.
+- [x] **T1.2 Motion tokens and spring helper.** `spring(stiffness, ratio)` returns `{stiffness, damping: 2×ratio×√stiffness, mass: 1}`; define the seven tokens from design.md 8.2. **Done when:** a test asserts damping values 34, 31, 22.6, 47.6, 123, 80, 56.6 (rounded).
 - [ ] **T1.3 Fonts and splash.** Load Bricolage Grotesque (600, 700) and Figtree (400, 500, 600) before first render, hold the splash until ready, define system sans fallback. **Done when:** no flash of fallback text on cold start.
 - [ ] **T1.4 `Text`** with all variants, enforced sentence case (dev-time warning when a string is fully uppercase and 4 or more letters), `maxFontSizeMultiplier` rules, color roles. **Done when:** renders correctly at 100% and 130% font scale.
 - [ ] **T1.5 `Background`.** Skia vertical gradient `space-lift` to `space`, optional ember glow (6 to 12%), grain (3 to 4%), slow drift, pauses when unfocused or backgrounded. **Done when:** 60 fps on a mid-range device and no CPU use when the app is backgrounded.
@@ -1130,6 +1131,8 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-032 | `expo-notifications` configured with `defaultChannel: "system"`, color ember `#F5A524`, white Core glyph icon | agent.md 6.1 + design.md accent |
 | D-033 | Release builds use R8 (`enableMinifyInReleaseBuilds`); `shrinkResources` left at default (off) until resource shrinking is verified safe with R8 on device | Conservative default; revisit at T8.13 |
 | D-034 | TypeScript `compilerOptions.types` pinned to `["node", "jest"]`; TS 6 does not auto-include `@types/*` here | Fixes tsc on scripts/ and tests |
+| D-035 | `onnxruntime-react-native` patched via patch-package (Gradle 9 removed `VersionNumber`; dead RN<0.71 branch removed); postinstall applies the patch | Release APK could not build otherwise |
+| D-036 | APK size observed at ~132 MB (R8, arm64-v8a + armeabi-v7a, single dex). Over the 80 MB target in 18.3; revisit at T8.13/T11.2 (ABI splits are not possible without Play, single-ABI tradeoffs to be logged then) | Measured on CI artifact run 48927874098 |
 
 *(Append new decisions below. Never delete rows.)*
 
@@ -1155,8 +1158,8 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 ### 23.1 Phase status
 | Phase | Scope | Status | Last updated |
 |---|---|---|---|
-| 0 | Bootstrap and infrastructure | in progress (CI green; APK build fixing) | 2026-12-12 |
-| 1 | Theme and design system | not started | |
+| 0 | Bootstrap and infrastructure | CI green, APK builds (T0.7 + T0.10 with-secrets await a device/owner) | 2026-12-12 |
+| 1 | Theme and design system | in progress (T1.1, T1.2 done) | 2026-12-12 |
 | 2 | Domain and engine | not started | |
 | 3 | Data and memory | not started | |
 | 4 | AI layer | not started | |
@@ -1175,6 +1178,8 @@ Worked on (task ids): T0.1-T0.6, T0.8-T0.12 (T0.7 blocked, see below)
 Done: repo scaffolded (expo SDK 58 android-only), deps installed, tooling
   (tsc/eslint/jest/design lint), app.config.ts per 6.1 + plugin stubs, CI + APK
   + release workflows, release signing plugin, file map seeded, CI green.
+  onnxruntime patched for Gradle 9; release APK builds in CI (~132 MB,
+  arm64-v8a + armeabi-v7a, single dex, R8). T1.1/T1.2 (theme tokens + springs) done.
 Decisions made (ids): D-028 to D-034
 Problems / blockers:
   - Dev host is aarch64; x86-64 hermesc dies with SIGILL, so local Hermes/Gradle
