@@ -1,15 +1,92 @@
 # Releasing a build
 
-**Status: stub. The full guide (keystore creation, secrets, verification) lands with T0.10.**
+Releases are built by GitHub Actions. No EAS, no local SDK or emulator required.
+The APK is signed with a release keystore whose credentials live in GitHub secrets.
+Without those secrets the release build falls back to debug signing (it still builds),
+which is fine for testing but **not installable as an update over a release-signed install**.
 
-How releases work: GitHub Actions builds the APK (`.github/workflows/build-apk.yml`),
-and tags `v*.*.*` trigger `release.yml`, which attaches the APK to a GitHub Release.
-No EAS, no local SDK required.
+## 1. One-time: create the keystore
 
-To cut a release you will need:
+On any machine with a JDK:
 
-1. A one-time keystore (created with `keytool`, base64-encoded, stored as GitHub secrets).
-2. The four secrets in repo Settings → Secrets and variables → Actions:
-   `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+```bash
+keytool -genkeypair -v \
+  -keystore 8motion-release.keystore \
+  -alias 8motion \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
 
-Losing the keystore means users must uninstall before updating. Back it up somewhere safe.
+Pick a strong password for both the keystore and the key. Store the `.keystore` file
+somewhere safe **outside this repository** (a password manager or an encrypted vault).
+
+> **Losing this keystore means users must uninstall the app to receive updates.**
+> Android will not install an APK signed with a different key over an existing install.
+> Back the file up in at least two places before your first release.
+
+## 2. One-time: add the four GitHub secrets
+
+Base64-encode the keystore:
+
+```bash
+base64 -w 0 8motion-release.keystore   # Linux
+base64 -i 8motion-release.keystore     # macOS
+```
+
+Repo → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the base64 string from above |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | `8motion` (whatever you used above) |
+| `ANDROID_KEY_PASSWORD` | the key password |
+
+Never commit the keystore or these values. `.gitignore` covers `*.keystore` / `*.jks`.
+
+## 3. Cut a release (automated)
+
+Push a tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` builds `assembleRelease`, then publishes a GitHub
+Release named after the tag with the APK attached and auto-generated notes.
+`ANDROID_VERSION_CODE` is set to the workflow run number, so every build is installable as an upgrade.
+
+Or just push to `main`: `.github/workflows/build-apk.yml` builds the same APK on every push
+and stores it as a workflow artifact (14-day retention) without publishing a release.
+
+## 4. Verify what you shipped
+
+```bash
+# signed with the release key?
+$ANDROID_HOME/build-tools/<version>/apksigner verify --print-certs app-release.apk
+# package and versions
+aapt dump badging app-release.apk | head -5
+```
+
+Expect the certificate subject you entered at `keytool` time. If it shows the AOSP debug
+certificate (`CN=Android Debug, O=Android, C=US`), the secrets were not picked up —
+the build fell back to debug signing.
+
+## 5. Local release build (optional)
+
+Requires the Android SDK and JDK 17:
+
+```bash
+export ANDROID_KEYSTORE_PATH=/abs/path/8motion-release.keystore
+export ANDROID_KEYSTORE_PASSWORD=...
+export ANDROID_KEY_ALIAS=8motion
+export ANDROID_KEY_PASSWORD=...
+npx expo prebuild -p android --clean
+cd android && ./gradlew :app:assembleRelease
+```
+
+## 6. Versioning
+
+- `version` in `package.json` is the human-facing version (surfaced as `versionName`).
+- `ANDROID_VERSION_CODE` (CI run number) is the monotonically increasing `versionCode`.
+- Bump `package.json` version in the release commit; tag after it lands on `main`.
