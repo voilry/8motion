@@ -1,8 +1,8 @@
 name: Build APK
+# Manual only. Push builds happen through CI (ci.yml); cut an APK when you
+# want one: Actions -> Build APK -> Run workflow, or `gh workflow run build-apk.yml`.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 concurrency:
   group: build-apk-${{ github.ref }}

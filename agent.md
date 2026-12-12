@@ -782,7 +782,7 @@ A config plugin that edits the generated `app/build.gradle`: adds a `release` si
 
 **`.github/workflows/ci.yml`**: on pull request and push. Steps: checkout, Node 22 with npm cache, `npm ci`, `npx expo-doctor`, `npm run typecheck`, `npm run lint`, `npm run check:design`, `npm test -- --ci`.
 
-**`.github/workflows/build-apk.yml`**: on `workflow_dispatch` and push to `main`.
+**`.github/workflows/build-apk.yml`**: manual only (`workflow_dispatch`) — push builds were removed (D-039).
 
 ```yaml
 name: Build APK
@@ -1158,6 +1158,7 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-036 | APK size observed at ~132 MB (R8, arm64-v8a + armeabi-v7a, single dex). Over the 80 MB target in 18.3; revisit at T8.13/T11.2 (ABI splits are not possible without Play, single-ABI tradeoffs to be logged then) | Measured on CI artifact run 48927874098 |
 | D-037 | `phosphor-react-native@3.0.6` for utility (non-identity) icons, filled weight only | Design.md 14 requires one consistent filled utility set; hand-drawing 40+ utility glyphs is worse than an established set. Identity glyphs stay custom in `src/ui/Glyphs.tsx` |
 | D-038 | Dev gallery ships in the bundle but renders null outside `__DEV__` and is linked from nowhere; 130% font-scale QA is done via a 1.3× transform-zoom section plus the device's system font-size setting, not a runtime font-scale override | RN exposes no per-subtree font scale; T11.1 owns the real 130% pass |
+| D-039 | `build-apk.yml` is manual-only (`workflow_dispatch`); push/PR pushes no longer auto-build the APK. `ci.yml` (typecheck/lint/design/tests) stays on push+PR; `release.yml` stays on tags | User request 2026-12-12 — pushes should not burn 15-minute builds; APK on demand or via release tag |
 
 *(Append new decisions below. Never delete rows.)*
 
