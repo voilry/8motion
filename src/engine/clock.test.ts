@@ -12,8 +12,10 @@ import {
   msUntilNextBoundary,
 } from './clock';
 
-// The engine test suite runs with TZ=America/New_York (see the `test` script)
-// so the DST cases below are deterministic on any host.
+// The `test` script pins TZ=America/New_York; the DST assertions below also
+// adapt to the host zone by deriving day length from local UTC offsets.
+const dayMs = (from: Date, to: Date) =>
+  (24 - (from.getTimezoneOffset() - to.getTimezoneOffset()) / 60) * 3600 * 1000;
 
 describe('appDayOf (default 04:00 boundary)', () => {
   it('belongs to today at/after the boundary', () => {
@@ -77,16 +79,18 @@ describe('appDayStartMs/appDayEndMs', () => {
 
   // DST transitions happen at 02:00 local, so they only fall inside an
   // app-day when the boundary is earlier than the transition.
-  it('handles the spring-forward day (23 real hours)', () => {
-    const start = appDayStartMs('2026-03-08', 0);
-    const end = appDayEndMs('2026-03-08', 0);
-    expect(end - start).toBe(23 * 3600 * 1000);
+  it('handles the spring-forward day (shorter real day)', () => {
+    const startMs = appDayStartMs('2026-03-08', 0);
+    const endMs = appDayEndMs('2026-03-08', 0);
+    const expected = dayMs(new Date(2026, 2, 8), new Date(2026, 2, 9));
+    expect(endMs - startMs).toBe(expected);
   });
 
-  it('handles the fall-back day (25 real hours)', () => {
-    const start = appDayStartMs('2026-11-01', 0);
-    const end = appDayEndMs('2026-11-01', 0);
-    expect(end - start).toBe(25 * 3600 * 1000);
+  it('handles the fall-back day (longer real day)', () => {
+    const startMs = appDayStartMs('2026-11-01', 0);
+    const endMs = appDayEndMs('2026-11-01', 0);
+    const expected = dayMs(new Date(2026, 10, 1), new Date(2026, 10, 2));
+    expect(endMs - startMs).toBe(expected);
   });
 });
 

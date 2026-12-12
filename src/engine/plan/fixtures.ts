@@ -128,7 +128,7 @@ export const VALID_PLAN: Plan = {
     {
       id: 'rule-1',
       condition: { kind: 'all', children: [{ leaf: 'completed_count_gte', n: 3 }] },
-      action: { type: 'reveal', questKey: 'sealed-1' },
+      action: { type: 'reveal', questKey: 'boss-1' },
     },
   ],
   questions: [
