@@ -65,8 +65,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check:design": "tsx scripts/check-design.ts",
+    "build:memory-seed": "node scripts/build-memory-seed.mjs",
+    "check:memory-seed": "node scripts/build-memory-seed.mjs --check",
     "test": "TZ=America/New_York jest --passWithNoTests",
-    "verify": "npm run typecheck && npm run lint && npm run check:design && npm test",
+    "verify": "npm run typecheck && npm run lint && npm run check:design && npm run check:memory-seed && npm test",
     "doctor": "expo-doctor",
     "postinstall": "patch-package"
   },

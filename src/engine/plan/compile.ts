@@ -10,20 +10,17 @@
  *   leaf; everything else fires when its condition becomes true (evaluated
  *   at runtime by the sealed-event engine).
  */
-import type { Condition, LocalDate, Plan, SealedEvent } from '../types';
+import type { Condition, LocalDate, Plan, PlannedQuest, SealedEvent } from '../types';
 import { parsePlan } from './schema';
 import { deterministicId, rngFromString, rollInt } from '../rng';
 
-export interface CompiledQuest {
+export interface CompiledQuest extends PlannedQuest {
   id: string;
-  key: string;
   day: LocalDate;
   dungeonId: string | null;
   floorIndex: number | null;
   isBoss: boolean;
-  kind: Plan['quests'][number]['kind'];
   state: 'sealed' | 'offered';
-  [extra: string]: unknown;
 }
 
 export interface CompiledDungeon {

@@ -9,8 +9,10 @@
  *   - hex color literals
  *   - literal fontFamily strings
  *   - raw spring numbers (stiffness/damping) outside the theme
- *   - emoji in string literals
+ *   - emoji in string literals (UI surfaces only)
  *   - string literals in UI files that are ALL UPPERCASE and 4+ letters
+ *     (UI surfaces only: src/ui, src/features, src/theme, app/ — engine,
+ *     data and services code holds legitimate all-caps constants)
  * Warns (does not fail):
  *   - withTiming / Animated.timing on spatial properties
  *
@@ -82,10 +84,13 @@ function scanFile(abs: string) {
       add(rel, lineNo, 'timing', 'withTiming/Animated.timing found; spatial motion must use springs', 'warn');
     }
 
-    // String-literal rules: emoji and ALL-CAPS copy.
+    // String-literal rules: emoji and ALL-CAPS copy. UI surfaces only —
+    // engine/data/services code contains legitimate caps constants.
+    const isUiSurface =
+      /^(src\/(ui|features|theme)\/|app\/)/.test(relPosix) && !/\.test\.[tj]sx?$/.test(relPosix);
     let m: RegExpExecArray | null;
     STRING_RE.lastIndex = 0;
-    while ((m = STRING_RE.exec(code)) !== null) {
+    while (isUiSurface && (m = STRING_RE.exec(code)) !== null) {
       const literal = m[1] ?? m[2] ?? m[3] ?? '';
       if (EMOJI_RE.test(literal) && !isAllowed('emoji', relPosix)) {
         add(rel, lineNo, 'emoji', `Emoji in string literal: "${literal.slice(0, 40)}"`, 'error');

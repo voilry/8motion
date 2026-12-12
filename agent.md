@@ -291,6 +291,30 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/engine/events.ts` | Typed event bus | done (T2.21) |
 | `src/engine/index.ts` | Engine barrel export | done (T2.21) |
 | `src/engine/simulation.test.ts` | 14-day scripted simulation (streaks, gap, penalties, ledger) | done (T2.21) |
+| `src/data/db/driver.ts` | SqlDatabase interface, `applyPragmas` (WAL, foreign keys), `withTransaction` (nesting-aware) | done (T3.1) |
+| `src/data/db/migrations.ts` | Migration 001: full §8.1 schema + indexes | done (T3.2) |
+| `src/data/db/migrate.ts` | Runner: `user_version`, idempotent, transactional | done (T3.1) |
+| `src/data/db/expoSqlite.ts` | App driver on `expo-sqlite` sync API | done (T3.1) |
+| `src/data/db/singleton.ts` | App-wide `getDatabase()`: open + pragmas + migrate once | done (T3.1) |
+| `src/data/db/nodeSqlite.ts` | Node driver for tests (`node:sqlite`) | done (T3.1) |
+| `src/data/repositories/*.ts` | settings, progress, ledger, days, plans, quests, world, economy, system (ai_runs/event_log/predictions/decisions/usage_digests) | done (T3.3, T3.5) |
+| `src/data/transactions.ts` | Atomic close-day / missed-days / gate-pull (ledger + progress + day rows in one tx) | done (T3.4) |
+| `src/data/testUtils.ts` | `freshTestDb()` in-memory migrated DB for tests | done (T3.3) |
+| `src/services/secureStore.ts` | Secure-store interface + expo impl + memory impl + `ApiKeyStore` (only key slot) | done (T3.6) |
+| `src/services/memoryFs.ts` | expo-file-system adapter for the memory tree | done (T3.7) |
+| `src/services/logger.ts` | In-memory ring buffer, redaction before store/export, no disk | done (T3.12) |
+| `src/ai/memory/fs.ts` | `MemoryFs` interface, traversal-safe paths, in-memory impl | done (T3.7) |
+| `src/ai/memory/sha256.ts` | Dependency-free SHA-256 (seed integrity, node + device) | done (T3.7) |
+| `src/ai/memory/seed.ts` | Tree creation; hash-verified re-seed of `core/`; extra-file removal | done (T3.7) |
+| `src/ai/memory/seed.generated.ts` | Seed inlined + hashed by `scripts/build-memory-seed.mjs` (`check:memory-seed` in CI) | done (T3.7) |
+| `assets/memory-seed/core/` | Seed markdown: identity, rules, 3 personas (≈2,900 tokens total) | done (T3.14) |
+| `src/ai/memory/map.ts` | MAP.md generator; header rules; `_description` for JSON archives | done (T3.8) |
+| `src/ai/memory/budgets.ts` | Per-file token budgets (chars/4), compact-first error | done (T3.9) |
+| `src/ai/memory/sections.ts` | Section reads, `replace_section`/`append_section`, budget + header enforcement, core/ read-only | done (T3.9) |
+| `src/ai/memory/tools.ts` | AI tools: read_file / write_patch / search_memory / log_decision; read-before-write gating | done (T3.10) |
+| `src/ai/memory/decisions.ts` | Rolling ops/decisions.log (last 30) | done (T3.11) |
+| `src/ai/memory/archive.ts` | `quests/archive/YYYY-MM-DD.json` day digests | done (T3.11) |
+| `src/state/*Store.ts`, `src/state/hydrate.ts` | zustand stores (progress, wallet, day, plan, settings) + `hydrateFromDatabase` boot path | done (T3.13) |
 | `assets/icon.png` | Adaptive/launcher icon: bone Core on space | done (T0.1) |
 | `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
 | `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
@@ -962,20 +986,20 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 3: Data and memory
 
-- [ ] **T3.1 DB singleton and migration runner** (WAL, foreign keys, `user_version`). **Done when:** migrations run once and are idempotent.
-- [ ] **T3.2 Migration 001** creating every table in 8.1 with indexes on foreign keys, dates and states. **Done when:** schema matches 8.1.
-- [ ] **T3.3 Repositories** per table group returning typed objects. **Done when:** CRUD tests against an in-memory or test SQLite pass.
-- [ ] **T3.4 Transactions:** close-day, reward payout, gate pull, penalties applied atomically. **Done when:** a simulated failure mid-transaction leaves no partial state.
-- [ ] **T3.5 Ledger and wallet** (sum of ledger, cached). **Done when:** balances always equal the ledger sum.
-- [ ] **T3.6 Settings repository and secure-store wrapper** for the API key. **Done when:** the key never appears in SQLite, logs or exports.
-- [ ] **T3.7 Memory file layer:** create the directory tree, seed `core/` from `assets/memory-seed/`, verify hashes each launch, re-seed if tampered. **Done when:** deleting a core file restores it on next launch.
-- [ ] **T3.8 `MAP.md` generator** reading description headers and updated times, regenerated on every write. **Done when:** a missing header is rejected and the map is always accurate.
-- [ ] **T3.9 Size budgets and section patching** (8.3). **Done when:** over-budget writes return the compact-first error; patches only touch the targeted section.
-- [ ] **T3.10 Memory tools:** `read_file`, `write_patch`, `search_memory` (lexical until P9), `log_decision`, with `core/` read-only and read-before-write. **Done when:** every rule has a test.
-- [ ] **T3.11 Archive writer** and rolling `decisions.log` (last 30). **Done when:** tested.
-- [ ] **T3.12 Logger ring buffer** with redaction. **Done when:** secrets never appear in the log.
-- [ ] **T3.13 Zustand stores and boot hydration** (progress, day, plan, wallet, settings). **Done when:** app restart restores the exact state.
-- [ ] **T3.14 Write the memory seed content** in `assets/memory-seed/core/`: `identity.md` (who the System is, voice, what it never does), `rules.md` (frozen economy, modes, states, UI grammar, tool contract, safety floor, design philosophy and memory protocol from plan.md sections 7.6, 8, 11 to 15), `personas/default.md`, `sarcastic.md`, `cute.md` (voice rules, vocabulary, humor limits, example lines, quest-framing examples, the "persona never changes rules" clause). Keep each file tight, since the frozen prefix is paid on every call. **Done when:** each file has a description header and the combined frozen prompt is under about 3,500 tokens.
+- [x] **T3.1 DB singleton and migration runner** (WAL, foreign keys, `user_version`). **Done when:** migrations run once and are idempotent.
+- [x] **T3.2 Migration 001** creating every table in 8.1 with indexes on foreign keys, dates and states. **Done when:** schema matches 8.1.
+- [x] **T3.3 Repositories** per table group returning typed objects. **Done when:** CRUD tests against an in-memory or test SQLite pass.
+- [x] **T3.4 Transactions:** close-day, reward payout, gate pull, penalties applied atomically. **Done when:** a simulated failure mid-transaction leaves no partial state.
+- [x] **T3.5 Ledger and wallet** (sum of ledger, cached). **Done when:** balances always equal the ledger sum.
+- [x] **T3.6 Settings repository and secure-store wrapper** for the API key. **Done when:** the key never appears in SQLite, logs or exports.
+- [x] **T3.7 Memory file layer:** create the directory tree, seed `core/` from `assets/memory-seed/`, verify hashes each launch, re-seed if tampered. **Done when:** deleting a core file restores it on next launch.
+- [x] **T3.8 `MAP.md` generator** reading description headers and updated times, regenerated on every write. **Done when:** a missing header is rejected and the map is always accurate.
+- [x] **T3.9 Size budgets and section patching** (8.3). **Done when:** over-budget writes return the compact-first error; patches only touch the targeted section.
+- [x] **T3.10 Memory tools:** `read_file`, `write_patch`, `search_memory` (lexical until P9), `log_decision`, with `core/` read-only and read-before-write. **Done when:** every rule has a test.
+- [x] **T3.11 Archive writer** and rolling `decisions.log` (last 30). **Done when:** tested.
+- [x] **T3.12 Logger ring buffer** with redaction. **Done when:** secrets never appear in the log.
+- [x] **T3.13 Zustand stores and boot hydration** (progress, day, plan, wallet, settings). **Done when:** app restart restores the exact state.
+- [x] **T3.14 Write the memory seed content** in `assets/memory-seed/core/`: `identity.md` (who the System is, voice, what it never does), `rules.md` (frozen economy, modes, states, UI grammar, tool contract, safety floor, design philosophy and memory protocol from plan.md sections 7.6, 8, 11 to 15), `personas/default.md`, `sarcastic.md`, `cute.md` (voice rules, vocabulary, humor limits, example lines, quest-framing examples, the "persona never changes rules" clause). Keep each file tight, since the frozen prefix is paid on every call. **Done when:** each file has a description header and the combined frozen prompt is under about 3,500 tokens.
 
 ---
 
@@ -1188,6 +1212,11 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-038 | Dev gallery ships in the bundle but renders null outside `__DEV__` and is linked from nowhere; 130% font-scale QA is done via a 1.3× transform-zoom section plus the device's system font-size setting, not a runtime font-scale override | RN exposes no per-subtree font scale; T11.1 owns the real 130% pass |
 | D-039 | `build-apk.yml` is manual-only (`workflow_dispatch`); push/PR pushes no longer auto-build the APK. `ci.yml` (typecheck/lint/design/tests) stays on push+PR; `release.yml` stays on tags | User request 2026-12-12 — pushes should not burn 15-minute builds; APK on demand or via release tag |
 | D-040 | Missed-day penalties cut a lifetime "banked xp" pool so the spec's rank-slip rule ("if the cut exceeds xp_into_level") is reachable; weekly cap tracked as basis points to avoid float dust | Spec literal reading is self-consistent only with a banked pool; float 0.1*3 !== 0.3 broke floor() |
+| D-041 | Memory files live behind a `MemoryFs` interface (expo-file-system adapter in `src/services/memoryFs.ts`, in-memory impl for tests); paths are normalized and traversal-checked before every use | The AI supplies paths — they are untrusted input; tests must run without native modules |
+| D-042 | Seed content ships inlined in `src/ai/memory/seed.generated.ts` (sha256 per file), generated by `scripts/build-memory-seed.mjs`; `check:memory-seed` runs in `verify` and CI; app re-seeds `core/` when a hash mismatches and deletes foreign files there | Works identically on device and in node tests; no asset-resolution risk; tampering self-heals on next boot |
+| D-043 | MAP.md headers: first-line `<!-- description: … -->`; JSON archives carry a first-key `_description` instead (no comments in JSON). Generator rejects missing headers | Keeps the map truthful; JSON can't carry comments |
+| D-044 | Design-lint string rules (caps/emoji) scoped to UI surfaces (src/ui, src/features, src/theme, app/); engine/data/services excepted | They hold legitimate all-caps constants (SQL, regex flags, redaction markers) that are not UI copy |
+| D-045 | Logger = in-memory redacted ring (200 entries, lost on restart); secrets are redacted before entering the buffer; plural "tokens" kept visible (usage accounting, not a credential); nothing the logger sees ever touches disk | Diagnostics without a secrets-at-rest story we don't need; redact-before-store beats redact-on-export |
 
 *(Append new decisions below. Never delete rows.)*
 
@@ -1216,7 +1245,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 0 | Bootstrap and infrastructure | CI green, APK builds (T0.7 + T0.10 with-secrets await a device/owner) | 2026-12-12 |
 | 1 | Theme and design system | code complete (T1.1–T1.14; T1.10 tail = T5.2 tab wiring; on-device visual QA pending — no device on host) | 2026-12-12 |
 | 2 | Domain and engine | done — 279 tests green; on-device n/a (pure TS) | 2026-12-13 |
-| 3 | Data and memory | not started | |
+| 3 | Data and memory | done — 369 tests green (memory tree seeded/verified, repos + atomic transactions, zustand boot hydration); on-device boot check pending | 2026-12-13 |
 | 4 | AI layer | not started | |
 | 5 | Core loop screens (M1) | not started | |
 | 6 | Awakening, questions, settings | not started | |
@@ -1227,6 +1256,30 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-13 (later)
+Worked on (task ids): T3.1-T3.14 (Phase 3 complete)
+Done: WAL+FK sqlite driver (expo + node for tests), migration 001 (full
+  8.1 schema, user_version tracked, idempotent), repositories for every table
+  group, atomic close-day/missed-days/gate-pull transactions (rollback tested),
+  ledger-as-truth balances, secure-store wrapper (ApiKeyStore, key never in
+  SQLite/logs), memory tree with hash-verified core/ reseed, MAP.md
+  generator (strict description headers), per-file token budgets with
+  section patching (core/ read-only, read-before-write for world/), AI memory
+  tools (read_file/write_patch/search_memory/log_decision), archive writer +
+  rolling decisions.log, in-memory redacted logger, zustand stores + boot
+  hydration (restart-exact), full memory seed content (~2.9k tokens, under
+  the ~3.5k frozen-prefix budget). check:memory-seed wired into verify + CI.
+  369 tests green; verify (tsc, eslint, design lint, seed check, jest) clean.
+Decisions made (ids): D-041..D-045
+Problems / blockers:
+  - check-design string rules (caps/emoji) now scoped to UI surfaces; they
+    false-positived on SQL constants and the [REDACTED] marker in services.
+  - Nothing here is on-device yet: DB boot, memory reseed and hydration are
+    node-tested only. T5.1 wires getDatabase() + hydrate at boot; device
+    pass stays tracked under T0.7/Q6.
+Next: Phase 4 (AI layer: provider client, prompts, orchestration, mock
+  planner) — the frozen prefix is ready to consume.
 ```
 Date: 2026-12-13
 Worked on (task ids): T2.1-T2.21 (Phase 2 complete)

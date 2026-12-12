@@ -19,4 +19,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run check:design
+      - run: npm run check:memory-seed
       - run: npm test -- --ci
