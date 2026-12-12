@@ -263,6 +263,34 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ui/Moment.tsx` | Three-beat ceremony overlay, tap-to-skip, reduced-motion path | done (T1.11) |
 | `src/ui/__tests__/components.test.tsx` | RNTL smoke tests (Button/Chip/Switch/Numeral/Text) | done (T1.8) |
 | `app/dev-gallery.tsx` | __DEV__-only QA gallery (all components, Core, glyphs, Moment) | done (T1.13) |
+| `src/engine/types/index.ts` | Domain types (Day, Plan, Quest, Dungeon, Wallet, Progress, Digest…) | done (T2.1) |
+| `src/engine/constants.ts` | Every tuning number (levels, rewards, gates, budgets, caps) | done (T2.2) |
+| `src/engine/clock.ts` | App-day boundary (04:00 default), DST-safe add/diff, quiet hours | done (T2.3) |
+| `src/engine/day/machine.ts` | Day states + missed-day reconciliation | done (T2.4) |
+| `src/engine/quest/machine.ts` | Quest states, timers (quiet-hours aware), day-close expiry | done (T2.5) |
+| `src/engine/dungeon/machine.ts` | Dungeon states incl. collapse/abandon | done (T2.6) |
+| `src/engine/plan/schema.ts` | zod plan schema; JSON Schema source for the AI | done (T2.7) |
+| `src/engine/plan/fixtures.ts` | Canonical valid plan fixture for tests | done (T2.7) |
+| `src/engine/plan/validate.ts` | Semantic validator: bounds, caps, copy rules, reward-field bans, anti-repetition | done (T2.8) |
+| `src/engine/plan/compile.ts` | Deterministic compiler: ids, sealed fire-time rolling, watch-rule export | done (T2.10) |
+| `src/engine/plan/fallback.ts` | Fallback plan (0.7× effort, no sealed content) + minimal fresh-install day | done (T2.18) |
+| `src/engine/conditions.ts` | Condition evaluator (combinators + leaves), injected context | done (T2.9) |
+| `src/engine/rng.ts` | Seeded PRNG (mulberry32/fnv), deterministic ids | done (T2.10) |
+| `src/engine/text/similarity.ts` | Lexical cosine (anti-repetition until embeddings) | done (T2.8) |
+| `src/engine/safety/floor.ts` | Banned patterns, intensity-5-needs-rest, 7-day rest cadence, crisis detector | done (T2.17) |
+| `src/engine/economy/progression.ts` | XP curve, ranks, rewards, streak | done (T2.11) |
+| `src/engine/economy/roll.ts` | 80/17/3 roll, bonus/critical payoffs, key income | done (T2.12) |
+| `src/engine/economy/gates.ts` | Gate pulls, pity 10/40/90, shard conversion, shop costs | done (T2.13) |
+| `src/engine/economy/penalties.ts` | Missed-day cuts (banked-xp pool), weekly caps, rank slip, shields, overrides, lock-in | done (T2.14) |
+| `src/engine/budgets.ts` | Per-day budgets, quiet hours, interrupt cooldowns | done (T2.15) |
+| `src/engine/replies/picker.ts` | Reply-line priority picker | done (T2.16) |
+| `src/engine/world/logic.ts` | Stat evidence, title verification, codex set rules, class-change gate | done (T2.19) |
+| `src/engine/world/phase.ts` | World phase transitions | done (T2.20) |
+| `src/engine/prediction.ts` | Prediction error scoring | done (T2.20) |
+| `src/engine/facade.ts` | createEngine: closeDay, missed-day application, invariants | done (T2.21) |
+| `src/engine/events.ts` | Typed event bus | done (T2.21) |
+| `src/engine/index.ts` | Engine barrel export | done (T2.21) |
+| `src/engine/simulation.test.ts` | 14-day scripted simulation (streaks, gap, penalties, ledger) | done (T2.21) |
 | `assets/icon.png` | Adaptive/launcher icon: bone Core on space | done (T0.1) |
 | `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
 | `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
@@ -908,27 +936,27 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 2: Domain and engine (pure TypeScript, test everything)
 
-- [ ] **T2.1 Domain types** (Day, Plan, Dungeon, Floor, Quest, SealedEvent, QuestionCard, Stat, Title, CodexSet, CodexItem, Wallet, Progress, Mode, Persona, Needs map, Digest). **Done when:** types compile and are exported from `engine/types`.
-- [ ] **T2.2 `constants.ts`** with every tuning number from section 11 and 10.2. **Done when:** no magic numbers exist elsewhere in the engine.
-- [ ] **T2.3 Clock and day boundary** helpers (04:00 default, DST and time zone safe). **Done when:** tests cover DST start and end, travel across zones, and times just before and after the boundary.
-- [ ] **T2.4 Day machine and missed-day detection** (9.1). **Done when:** tests cover closing, auto-closing, a 4-day gap marking exactly the correct days missed, and the rule that only the last opened day is reconciled.
-- [ ] **T2.5 Quest machine and timers** (9.2) including `start_within` and `finish_by`, expiry on day close, partial. **Done when:** all legal and illegal transitions tested; timers derive from timestamps only.
-- [ ] **T2.6 Dungeon machine** (9.3) including collapse and abandon. **Done when:** tested.
-- [ ] **T2.7 Plan schema** in zod and JSON Schema export (10.1). **Done when:** a valid fixture parses and the JSON Schema is generated from the same source.
-- [ ] **T2.8 Validator** (10.2): bounds, effort caps per mode, `predicted_p` band, stakes caps, text limits, copy rules (no all caps, no emoji, no exclamation in default persona), reward fields forbidden, structured error output. **Done when:** golden tests pass for each rule.
-- [ ] **T2.9 Condition evaluator** (10.3) pure, with a context object. **Done when:** every leaf and combinator tested.
-- [ ] **T2.10 Compile** (10.4): rows, ids, seeded RNG for random windows, native watch rule export, idempotent. **Done when:** compiling twice gives identical results.
-- [ ] **T2.11 Levels, ranks, rewards, streak** (11.1, 11.2). **Done when:** tests for curve, rank bands, partial pay and the streak cap.
-- [ ] **T2.12 Roll and keys** (11.3, 11.4 keys). **Done when:** a 100,000-roll simulation matches the distribution within tolerance and the base is never altered.
-- [ ] **T2.13 Gates, pity, shards, shop pricing** (11.4). **Done when:** simulation proves pity guarantees at 10, 40, 90 and counters persist across calls.
-- [ ] **T2.14 Modes, penalties, shield, overrides** (11.5, 11.6) including weekly caps, rank slip and lock-in. **Done when:** tests for each mode across 1 to 14 missed days and with a shield and an override.
-- [ ] **T2.15 Budgets and cooldowns** (11.7). **Done when:** tests for caps, cooldown, quiet hours and reset at the boundary.
-- [ ] **T2.16 Reply picker** (11.10). **Done when:** priority order tested with missing variants falling back to generic.
-- [ ] **T2.17 Safety floor** (11.9) including banned-pattern list, rest cadence enforcement, recovery forcing. **Done when:** adversarial fixtures rejected.
-- [ ] **T2.18 Fallback plan generator** (11.10). **Done when:** output always validates.
-- [ ] **T2.19 World logic:** stat evidence rules and `stat_events`, title verification, codex set and item rules (size 6 to 12, silhouettes, deterministic and random sources, final-slot guarantee), class change gating. **Done when:** tested.
-- [ ] **T2.20 Prediction scoring and world phase transitions** (9.5). **Done when:** tested.
-- [ ] **T2.21 Engine facade and event bus** (7.4) wiring all of the above behind one injectable `Engine` with clock, rng and storage interfaces. **Done when:** an in-memory simulation plays a 14-day run with scripted outcomes and ends in a consistent state.
+- [x] **T2.1 Domain types** (Day, Plan, Dungeon, Floor, Quest, SealedEvent, QuestionCard, Stat, Title, CodexSet, CodexItem, Wallet, Progress, Mode, Persona, Needs map, Digest). **Done when:** types compile and are exported from `engine/types`.
+- [x] **T2.2 `constants.ts`** with every tuning number from section 11 and 10.2. **Done when:** no magic numbers exist elsewhere in the engine.
+- [x] **T2.3 Clock and day boundary** helpers (04:00 default, DST and time zone safe). **Done when:** tests cover DST start and end, travel across zones, and times just before and after the boundary.
+- [x] **T2.4 Day machine and missed-day detection** (9.1). **Done when:** tests cover closing, auto-closing, a 4-day gap marking exactly the correct days missed, and the rule that only the last opened day is reconciled.
+- [x] **T2.5 Quest machine and timers** (9.2) including `start_within` and `finish_by`, expiry on day close, partial. **Done when:** all legal and illegal transitions tested; timers derive from timestamps only.
+- [x] **T2.6 Dungeon machine** (9.3) including collapse and abandon. **Done when:** tested.
+- [x] **T2.7 Plan schema** in zod and JSON Schema export (10.1). **Done when:** a valid fixture parses and the JSON Schema is generated from the same source.
+- [x] **T2.8 Validator** (10.2): bounds, effort caps per mode, `predicted_p` band, stakes caps, text limits, copy rules (no all caps, no emoji, no exclamation in default persona), reward fields forbidden, structured error output. **Done when:** golden tests pass for each rule.
+- [x] **T2.9 Condition evaluator** (10.3) pure, with a context object. **Done when:** every leaf and combinator tested.
+- [x] **T2.10 Compile** (10.4): rows, ids, seeded RNG for random windows, native watch rule export, idempotent. **Done when:** compiling twice gives identical results.
+- [x] **T2.11 Levels, ranks, rewards, streak** (11.1, 11.2). **Done when:** tests for curve, rank bands, partial pay and the streak cap.
+- [x] **T2.12 Roll and keys** (11.3, 11.4 keys). **Done when:** a 100,000-roll simulation matches the distribution within tolerance and the base is never altered.
+- [x] **T2.13 Gates, pity, shards, shop pricing** (11.4). **Done when:** simulation proves pity guarantees at 10, 40, 90 and counters persist across calls.
+- [x] **T2.14 Modes, penalties, shield, overrides** (11.5, 11.6) including weekly caps, rank slip and lock-in. **Done when:** tests for each mode across 1 to 14 missed days and with a shield and an override.
+- [x] **T2.15 Budgets and cooldowns** (11.7). **Done when:** tests for caps, cooldown, quiet hours and reset at the boundary.
+- [x] **T2.16 Reply picker** (11.10). **Done when:** priority order tested with missing variants falling back to generic.
+- [x] **T2.17 Safety floor** (11.9) including banned-pattern list, rest cadence enforcement, recovery forcing. **Done when:** adversarial fixtures rejected.
+- [x] **T2.18 Fallback plan generator** (11.10). **Done when:** output always validates.
+- [x] **T2.19 World logic:** stat evidence rules and `stat_events`, title verification, codex set and item rules (size 6 to 12, silhouettes, deterministic and random sources, final-slot guarantee), class change gating. **Done when:** tested.
+- [x] **T2.20 Prediction scoring and world phase transitions** (9.5). **Done when:** tested.
+- [x] **T2.21 Engine facade and event bus** (7.4) wiring all of the above behind one injectable `Engine` with clock, rng and storage interfaces. **Done when:** an in-memory simulation plays a 14-day run with scripted outcomes and ends in a consistent state.
 
 ---
 
@@ -1159,6 +1187,7 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-037 | `phosphor-react-native@3.0.6` for utility (non-identity) icons, filled weight only | Design.md 14 requires one consistent filled utility set; hand-drawing 40+ utility glyphs is worse than an established set. Identity glyphs stay custom in `src/ui/Glyphs.tsx` |
 | D-038 | Dev gallery ships in the bundle but renders null outside `__DEV__` and is linked from nowhere; 130% font-scale QA is done via a 1.3× transform-zoom section plus the device's system font-size setting, not a runtime font-scale override | RN exposes no per-subtree font scale; T11.1 owns the real 130% pass |
 | D-039 | `build-apk.yml` is manual-only (`workflow_dispatch`); push/PR pushes no longer auto-build the APK. `ci.yml` (typecheck/lint/design/tests) stays on push+PR; `release.yml` stays on tags | User request 2026-12-12 — pushes should not burn 15-minute builds; APK on demand or via release tag |
+| D-040 | Missed-day penalties cut a lifetime "banked xp" pool so the spec's rank-slip rule ("if the cut exceeds xp_into_level") is reachable; weekly cap tracked as basis points to avoid float dust | Spec literal reading is self-consistent only with a banked pool; float 0.1*3 !== 0.3 broke floor() |
 
 *(Append new decisions below. Never delete rows.)*
 
@@ -1186,7 +1215,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 |---|---|---|---|
 | 0 | Bootstrap and infrastructure | CI green, APK builds (T0.7 + T0.10 with-secrets await a device/owner) | 2026-12-12 |
 | 1 | Theme and design system | code complete (T1.1–T1.14; T1.10 tail = T5.2 tab wiring; on-device visual QA pending — no device on host) | 2026-12-12 |
-| 2 | Domain and engine | not started | |
+| 2 | Domain and engine | done — 279 tests green; on-device n/a (pure TS) | 2026-12-13 |
 | 3 | Data and memory | not started | |
 | 4 | AI layer | not started | |
 | 5 | Core loop screens (M1) | not started | |
@@ -1198,6 +1227,29 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-13
+Worked on (task ids): T2.1-T2.21 (Phase 2 complete)
+Done: domain types; tuning constants; DST-safe clock; day/quest/dungeon
+  state machines; plan zod schema (+ JSON Schema export); semantic validator
+  (bounds, caps, copy rules, reward-field bans, anti-repetition);
+  safety floor (banned patterns, intensity-5-needs-rest, 7-day rest cadence,
+  crisis detector); condition evaluator; deterministic compiler (seeded ids,
+  sealed fire-time rolling, native watch-rule export); progression (xp
+  curve, ranks, streaks); rolls and keys; gates with pity 10/40/90; penalties
+  (banked-xp pool, weekly caps in basis points, rank slip); budgets and
+  quiet hours; reply picker; fallback plan generator; world logic (stats,
+  titles, codex, classes); prediction scoring; world phases; engine facade +
+  event bus; 14-day scripted simulation. 279 tests green; tsc/eslint/design
+  lint clean.
+Decisions made (ids): D-039 (manual APK builds), D-040 (banked-xp penalty pool)
+Problems / blockers:
+  - TZ for engine tests pinned to America/New_York via the npm test script;
+    host TZ (Asia/Karachi) otherwise leaks into Date-dependent asserts.
+  - No device on this host; engine is pure TS so Phase 2 needs no device.
+Next: Phase 3 (data and memory: SQLite, migrations, repositories, memory
+  files). Then Phase 4 (AI layer) — after which the app becomes testable
+  end-to-end on a device via the mock planner.
 ```
 Date: 2026-12-12 (session 2)
 Worked on (task ids): T1.6-T1.14 (Phase 1 complete code-wise)
