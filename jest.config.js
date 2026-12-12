@@ -2,7 +2,7 @@ module.exports = {
   projects: [
     {
       displayName: 'engine',
-      testMatch: ['<rootDir>/src/engine/**/*.test.ts'],
+      testMatch: ['<rootDir>/src/engine/**/*.test.ts', '<rootDir>/src/theme/**/*.test.ts'],
       testEnvironment: 'node',
       transform: { '^.+\\.tsx?$': 'babel-jest' },
       moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
