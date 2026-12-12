@@ -51,23 +51,22 @@ describe('rollCompletion payouts', () => {
 
 describe('keysForCompletion', () => {
   it('awards a key every 3 quests and carries the counter', () => {
-    const a = keysForCompletion({ questsSinceKey: 0 }, { isBossFloor: false, wasCritical: false });
+    const a = keysForCompletion({ questsSinceKey: 0 }, { isBossFloor: false });
     expect(a.keys).toBe(0);
-    const b = keysForCompletion(a.counters, { isBossFloor: false, wasCritical: false });
+    const b = keysForCompletion(a.counters, { isBossFloor: false });
     expect(b.keys).toBe(0);
-    const c = keysForCompletion(b.counters, { isBossFloor: false, wasCritical: false });
+    const c = keysForCompletion(b.counters, { isBossFloor: false });
     expect(c.keys).toBe(1);
     expect(c.counters.questsSinceKey).toBe(0);
   });
 
   it('awards a key for a boss floor independently', () => {
-    const r = keysForCompletion({ questsSinceKey: 0 }, { isBossFloor: true, wasCritical: false });
+    const r = keysForCompletion({ questsSinceKey: 0 }, { isBossFloor: true });
     expect(r.keys).toBe(1);
   });
 
-  it('awards a key for a critical on top of counter progress', () => {
-    const r = keysForCompletion({ questsSinceKey: 2 }, { isBossFloor: false, wasCritical: true });
-    // counter fills (3rd quest) + critical = 2 keys
+  it('boss floor on the third quest counts both', () => {
+    const r = keysForCompletion({ questsSinceKey: 2 }, { isBossFloor: true });
     expect(r.keys).toBe(2);
   });
 });

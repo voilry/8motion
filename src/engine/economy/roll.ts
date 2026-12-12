@@ -57,10 +57,14 @@ export interface KeyAward {
   counters: KeyCounters;
 }
 
-/** Keys earned for one completed quest. */
+/**
+ * Keys earned for one completed quest from cadence rules only:
+ * boss floors pay 1 outright; every 3rd completion pays 1 (counter carries).
+ * Roll-based keys (bonus/critical) come from rollCompletion, not here.
+ */
 export function keysForCompletion(
   counters: KeyCounters,
-  opts: { isBossFloor: boolean; wasCritical: boolean },
+  opts: { isBossFloor: boolean },
 ): KeyAward {
   let keys = 0;
   if (opts.isBossFloor) keys += KEYS.perBossFloor;
@@ -69,6 +73,5 @@ export function keysForCompletion(
     keys += 1;
     n = 0;
   }
-  if (opts.wasCritical) keys += 1;
   return { keys, counters: { questsSinceKey: n } };
 }
