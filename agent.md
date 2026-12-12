@@ -1,0 +1,1180 @@
+# AGENT.md: The System (Android app)
+
+*Living master file for the building agent. Read it at the start of every session. Update it after every meaningful step. It is the single place that says what exists, where it lives, what is done and what is next.*
+
+**Source documents (highest priority, read fully before coding):**
+1. `/docs/plan.md`: the concept and behavior. It wins on everything about what the app does, the rules, the economy, the AI, the data.
+2. `/docs/design.md`: the visual design. It wins on everything visual: color, type, shape, motion, components, screens, copy style.
+
+If this file conflicts with either document, the document wins. Log the conflict in section 21 and follow the document.
+
+---
+
+## 0. How to use this file
+
+**Session start (every time):**
+1. Read this file top to bottom, then skim `/docs/plan.md` and `/docs/design.md` sections relevant to the next tasks.
+2. Check section 23 (status board) and pick the first unchecked task in the lowest unfinished phase in section 19.
+3. Run `git status` and `git log -5` to see what the last session did.
+
+**While working:**
+- Think briefly before each task (section 2.4), then build the smallest complete implementation.
+- After each task: run checks (`npm run verify`), tick the task in section 19, update the file map (section 5.2), and log any decision (section 21).
+
+**Session end:**
+- Update section 23 (status board and session log), commit, and leave the repo in a state that builds.
+
+**Rules for editing this file:**
+- Never delete history. Move finished items to "done", don't erase them.
+- Keep the file map accurate: every file you add, move or delete is reflected in section 5.2.
+- Anything not specified in the docs or here is your call: decide, log it in section 21, and keep going. Do not stop to ask unless blocked by something only a human can do (section 22).
+
+---
+
+## 1. Project snapshot
+
+| Item | Value |
+|---|---|
+| Product | A gamified Android app that is the face of an AI brain: the AI plans each day as a personal game (dungeons, quests, stats, rewards) and the app runs the plan like a game. See `/docs/plan.md` |
+| Working title | The System |
+| Platform | **Android only** (no iOS, no web) |
+| Framework | Expo SDK 58, React Native 0.88, React 19, TypeScript (strict) |
+| Architecture | New Architecture only. Do not try to disable it |
+| Builds | **No EAS, no server.** GitHub Actions runs `expo prebuild` and Gradle and produces the APK |
+| Distribution | Sideloaded APK from GitHub Actions artifacts and Releases (Play Store later, if ever) |
+| AI | A strong cloud model through any OpenAI-compatible endpoint. The user supplies base URL, API key and model in settings (see D-001) |
+| Local ML | Small ONNX embedding model on device (retrieval, tagging, anti-repetition) |
+| Data | SQLite (operational state) plus markdown/JSON files (the AI's memory) |
+| Offline | Offline-first. The day runs from the stored plan with no network |
+| Min Android | API 26 (Android 8.0), required by Health Connect |
+
+---
+
+## 2. Source of truth and rules of work
+
+### 2.1 Precedence
+1. `/docs/plan.md` for behavior and logic
+2. `/docs/design.md` for visuals
+3. This file for implementation choices
+4. Library defaults, your preferences (lowest)
+
+Where plan.md marks something *(proposed)* or lists it as an open decision, use the stated lean as the default, record it in section 21, and continue.
+
+### 2.2 Quality bar
+- Implement every detail in both documents to the micro level. If you skip or deviate from anything, record it in section 21 with the reason. Never skip silently.
+- No placeholders in shipped paths: no lorem ipsum, no fake data, no TODO stubs left behind. The mock planner (section 12.7) is the only sanctioned fake, and it lives in `src/ai/mock/`.
+- Every screen implements its states: loading, empty (the design's empty is the design), error, offline, and reduced motion.
+- Every component implements its states: default, pressed, disabled, focused, and a screen-reader label.
+- Strict TypeScript. No `any` without a comment explaining why. Refs use instance types (Strict TypeScript API is default in RN 0.88).
+
+### 2.3 Efficiency
+- Reuse components and engine functions. Don't write the same logic twice.
+- Batch related edits. Don't rewrite files to tweak them. Don't refactor outside the task.
+- Install libraries with `npx expo install <pkg>` so versions match the SDK. Then run `npx expo-doctor`.
+- When unsure about an API, read the current docs for SDK 58 (`https://docs.expo.dev/versions/v58.0.0/`, append `.md` to a docs URL for plain markdown). Never guess an API from memory, because several APIs changed in recent SDKs.
+- Prefer pure TypeScript for logic so it can be unit-tested without a device.
+- If your environment supports Expo's agent skills (`github.com/expo/skills`), install them; they cover SDK upgrades and common Expo tasks.
+
+### 2.4 Think step (keep it short, do it before every task)
+1. **Which sections govern this?** Re-read the exact sections of plan.md, design.md and this file.
+2. **What is the smallest complete implementation** that fully meets them?
+3. **What can break?** Edge cases, offline, time zones and DST, process death, permission denied, low-end device, font scale 130%.
+4. **Does it obey the design laws?** No borders, no all caps, one focal point, spring motion, sentence case, no filler text.
+5. **After building:** verify it (tests, run on device or emulator), update this file.
+
+### 2.5 Commits
+Small commits with conventional messages (`feat:`, `fix:`, `chore:`, `test:`, `docs:`). One task is one or a few commits. Never commit secrets, keystores, `android/`, or `node_modules`.
+
+### 2.6 Things you must not do
+- Don't add iOS or web code paths, and don't add `Platform.OS` branches (Android only).
+- Don't use Expo Go, EAS, or any hosted build service.
+- Don't ship the AI key in the repo or APK. Don't log secrets.
+- Don't send raw installed-app lists or package names off the device. Only category-level digests.
+- Don't let the AI write to SQLite directly or edit `core/` memory files (section 8.4).
+- Don't hardcode colors, sizes, radii, fonts or spring numbers outside `src/theme/`.
+
+---
+
+## 3. Hard constraints (summary of the docs, for quick reference)
+
+**Product (plan.md):** director, script, stage. One AI planning call per closed day. Code runs the plan all day. Complete Day is a trigger, not "I did everything". Days never opened are penalized by code and only the last opened day is reconciled, with `days_missed` passed to the AI. Modes are Standard, Hard, No Mercy with real penalties and a 7-day lock-in for the harder two. Personas change voice and framing, never the rules. Safety floor lives in code.
+
+**Design (design.md):** warm near-black space, bone-cream hero shapes, one ember accent. No borders or dividers. No ALL CAPS (only single-letter ranks). Every text must earn its place. One focal point per screen, at least 40% empty (70% on Space). Spring motion (Material 3 Expressive tokens). Bricolage Grotesque for display, Figtree for text. Four shapes only (pebble, pill, arch, circle). Dark only.
+
+---
+
+## 4. Tech stack and libraries
+
+Install everything with `npx expo install`. Versions come from the SDK; commit the lockfile. After installing, run `npx expo-doctor` and fix what it reports.
+
+### 4.1 Core app
+| Package | Purpose |
+|---|---|
+| `expo`, `react`, `react-native` | Base (SDK 58, RN 0.88) |
+| `typescript` | Strict mode |
+| `expo-router` | File-based navigation. Use `Tabs` with a custom `tabBar` for the dock and Stack screens for takeovers and sheets. Read the SDK 57 to 58 router migration notes first, because some `expo-router/react-navigation` exports changed |
+| `react-native-screens`, `react-native-safe-area-context`, `react-native-gesture-handler` | Navigation and gestures |
+| `react-native-reanimated` (with its `react-native-worklets` dependency) | Spring animation on the UI thread. Follow the current setup docs |
+| `@shopify/react-native-skia` | The Core (morphing form), liquid fill, background glow and grain, rarity blooms |
+| `react-native-svg` | Icons and static vector shapes |
+| `expo-font`, `@expo-google-fonts/bricolage-grotesque`, `@expo-google-fonts/figtree` | Fonts. Confirm exact weight exports at install time |
+| `expo-splash-screen`, `expo-status-bar` | Splash and status bar |
+| `expo-haptics` | Haptics map from design.md section 9 |
+
+### 4.2 State, data, validation
+| Package | Purpose |
+|---|---|
+| `zustand` | Small stores for UI state and cached engine state |
+| `zod` | Schemas for the plan, tool inputs and outputs, settings. Generate JSON Schema for the AI from the same schemas so the contract has one source |
+| `date-fns` | Date math. Use local dates and explicit day-boundary logic; avoid raw UTC for day boundaries |
+| `expo-sqlite` | Operational state |
+| `expo-file-system` | The AI's memory files. Use the current object-based API (File, Directory, Paths) from the v58 docs; the old API lives under `expo-file-system/legacy` |
+| `expo-secure-store` | The user's AI API key |
+| `expo-crypto` | UUIDs and hashes (file integrity checks) |
+| `expo-asset` | Copying the bundled ONNX model and vocab to the file system |
+
+### 4.3 Platform features
+| Package | Purpose |
+|---|---|
+| `expo-notifications` | Local notifications: timers, reminders, nudges. Android channels. Exact alarms need `SCHEDULE_EXACT_ALARM` (denied by default on Android 14), so design for approximate timing |
+| `expo-background-task`, `expo-task-manager` | WorkManager-backed background work (minimum 15 minutes, conditions apply, best-effort) |
+| `expo-intent-launcher` | Opening system settings screens (usage access, overlay, battery, full-screen intent, exact alarms) |
+| `expo-device`, `expo-application` | Manufacturer detection for background-kill guidance, version info |
+| `expo-build-properties` | SDK levels, R8 and ProGuard rules, architectures |
+| `react-native-health-connect` | Health Connect (steps, sleep, exercise). Expo integration is built into v4 and later. Do not also install `expo-health-connect`. Requires minSdk 26 and a development build |
+| `onnxruntime-react-native` | On-device embedding model. Has an Expo config plugin. Needs a development build. May need ProGuard keep rules under R8 |
+
+### 4.4 Native
+The usage-stats, watcher service, overlay and system-settings helpers are written as **one local Expo module in Kotlin**: `modules/system-eyes/` (section 14). Community usage-stats packages exist but have very low adoption, so we own this code.
+
+### 4.5 Dev tooling
+`eslint` with `eslint-config-expo`, `prettier`, `jest` with `jest-expo`, `@testing-library/react-native`, `expo-doctor`. Custom script `scripts/check-design.ts` (section 16.4).
+
+### 4.6 Not used
+No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-in-JS libraries, no Axios (use `fetch`), no backend, no analytics SDK, no OpenAI SDK (plain `fetch` to the compatible endpoint keeps it light).
+
+---
+
+## 5. Project structure
+
+### 5.1 Layout
+
+```
+/
+├─ agent.md                         this file
+├─ docs/
+│  ├─ plan.md                       the concept (source of truth)
+│  ├─ design.md                     the design guide (source of truth)
+│  └─ RELEASING.md                  how to create the keystore and cut a release (you write this)
+├─ app/                             Expo Router routes. Thin: each file renders a feature screen
+│  ├─ _layout.tsx                   root: fonts, splash, providers, DB init, theme, background
+│  ├─ (tabs)/
+│  │  ├─ _layout.tsx                Tabs with the custom Dock
+│  │  ├─ index.tsx                  Space
+│  │  ├─ today.tsx                  Today (plan)
+│  │  ├─ vault/                     index (codex), gate, market
+│  │  └─ you/                       index (stats), titles, history, settings/*
+│  ├─ quest/[id].tsx                Quest sheet
+│  ├─ interrupt.tsx                 Interrupt takeover
+│  ├─ complete-day.tsx              Complete Day ceremony
+│  ├─ return.tsx                    Return screen
+│  ├─ plan-reveal.tsx               Plan reveal
+│  ├─ gate.tsx                      Gate summon (full screen)
+│  ├─ question.tsx                  Question card sheet
+│  └─ awakening/                    Onboarding scenes
+├─ src/
+│  ├─ theme/                        tokens only (colors, type, shapes, spacing, motion, haptics)
+│  ├─ ui/                           shared components (Text, Button, Chip, ShapeCard, Sheet, Input, Numeral, Notice, Switch, Dock, Glyph, Background, Moment, Core/)
+│  ├─ features/                     screen logic and view pieces per feature (space, today, quest, interrupt, completeDay, returnFlow, planReveal, gate, codex, market, you, awakening, questions, settings)
+│  ├─ engine/                       PURE TypeScript. No React Native or Expo imports
+│  │  ├─ constants.ts               all tuning numbers in one place
+│  │  ├─ types/                     domain types
+│  │  ├─ clock.ts                   injectable clock and day-boundary helpers
+│  │  ├─ day/                       day machine, close, missed days
+│  │  ├─ quest/                     quest machine, timers, verification
+│  │  ├─ dungeon/                   dungeon machine
+│  │  ├─ plan/                      schema, validate, bounds, compile, fallback, conditions
+│  │  ├─ economy/                   levels, rewards, roll, gates, pity, market, penalties, streak, modes
+│  │  ├─ budgets/                   daily budgets and cooldowns
+│  │  ├─ triggers/                  condition evaluator, sealed event scheduler, interrupt scheduler
+│  │  ├─ replies/                   reply line picker
+│  │  ├─ safety/                    safety floor checks
+│  │  └─ world/                     stats, titles, codex, classes logic
+│  ├─ ai/
+│  │  ├─ provider/                  OpenAI-compatible client, retry, timeouts
+│  │  ├─ prompts/                   frozen base prompt, personas, mode blocks, task prompts
+│  │  ├─ memory/                    file system, map generator, budgets, patch, tools
+│  │  ├─ digest/                    day digest builder
+│  │  ├─ orchestrator/              nightly, weekly, awakening, midday, agent loop
+│  │  └─ mock/                      deterministic mock planner and provider
+│  ├─ intelligence/                 embeddings, tokenizer, retrieval, tagger, similarity
+│  ├─ data/                         db singleton, migrations, repositories
+│  ├─ services/                     notifications, background, usage (wrapper), health, permissions, secureStore, settings
+│  ├─ state/                        zustand stores
+│  └─ utils/
+├─ modules/
+│  └─ system-eyes/                  local Expo module (Kotlin): usage digest, watcher service, overlay, system helpers
+├─ plugins/                         local config plugins (release signing, manifest additions, proguard)
+├─ assets/
+│  ├─ icons/  fonts/ (if any local)  splash/
+│  ├─ models/                       minilm int8 .onnx and vocab.txt
+│  └─ memory-seed/                  core/ files bundled with the app (identity, rules, personas)
+├─ scripts/                         check-design.ts, verify scripts
+├─ .github/workflows/               ci.yml, build-apk.yml, release.yml
+├─ app.config.ts  babel.config.js  metro.config.js  tsconfig.json  eslint.config.js  jest.config.js  package.json
+└─ .gitignore                       android/ ios/ .expo/ node_modules/ *.keystore *.jks .env*
+```
+
+`android/` is generated by `expo prebuild` and is **not committed** (Continuous Native Generation). All native customization goes through `modules/` and `plugins/`.
+
+### 5.2 File map (agent keeps this updated)
+
+| Path | Purpose | Status |
+|---|---|---|
+| `agent.md` | This file | done |
+| `docs/plan.md` | Concept doc | provided |
+| `docs/design.md` | Design guide | provided |
+| *(add a row for every file you create, with a one-line purpose)* | | |
+
+---
+
+## 6. Configuration
+
+### 6.1 `app.config.ts` (dynamic config)
+- `name` "The System" (working title), `slug`, `scheme`, `version` from `package.json`.
+- `platforms: ["android"]`, `orientation: "portrait"`, `userInterfaceStyle: "dark"`.
+- `android.package`: `com.thesystem.app` (placeholder, see D-002). `android.versionCode`: `Number(process.env.ANDROID_VERSION_CODE ?? 1)`.
+- Adaptive icon: foreground is the Core glyph in `bone` on a `space` background. Monochrome icon for themed icons.
+- Splash: `space` background with the Core only (no text), via the `expo-splash-screen` config plugin.
+- `plugins` (in this order): `expo-router`, `expo-splash-screen`, `expo-font` if needed, `expo-secure-store`, `expo-sqlite`, `expo-notifications` (icon, color `#F5A524`, default channel), `expo-background-task`, `react-native-health-connect`, `onnxruntime-react-native`, `expo-build-properties`, `./plugins/withSystemEyes`, `./plugins/withReleaseSigning`, `./plugins/withProguardRules`.
+- `expo-build-properties` (android): `minSdkVersion: 26`; leave `compileSdkVersion` and `targetSdkVersion` at the SDK default unless a library requires more; `usesCleartextTraffic: false` in release; architectures `arm64-v8a` and `armeabi-v7a` only (check the plugin docs for the exact option name); keep R8 minification on in release (the SDK 58 default) and supply keep rules through `withProguardRules`.
+
+### 6.2 Android permissions (added through config and the local plugin)
+| Permission | Why | Notes |
+|---|---|---|
+| `INTERNET` | AI calls | |
+| `POST_NOTIFICATIONS` | Notifications | Runtime prompt on Android 13+ |
+| `VIBRATE` | Haptics | |
+| `RECEIVE_BOOT_COMPLETED` | Reschedule after reboot | Added by `expo-notifications` |
+| `SCHEDULE_EXACT_ALARM` | Optional exact timing | Denied by default on Android 14. Never required. Fall back to approximate |
+| `PACKAGE_USAGE_STATS` | Usage digest and scroll detection | Special access. Cannot be requested by dialog. Use `tools:ignore="ProtectedPermissions"`. User grants in system settings |
+| `SYSTEM_ALERT_WINDOW` | Interrupt overlay | Special access. Optional. Fallbacks exist |
+| `USE_FULL_SCREEN_INTENT` | Full-screen interrupt | On Android 14 and up, check `canUseFullScreenIntent()` and fall back to a heads-up notification |
+| `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE` | Watcher service | Declare the foreground service type and a property describing the special use. Add Play declarations later if publishing to Play |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Auto-run reliability | Opens the system screen. Optional. Play restricts this permission |
+| Health Connect read permissions | Steps, sleep, exercise sessions | Add only the record types used. Include the permissions-rationale activity the library plugin adds |
+| `<queries>` for launcher intents | Resolve app labels and categories for the usage digest on Android 11+ | Do **not** use `QUERY_ALL_PACKAGES` |
+
+### 6.3 Other config files
+- `metro.config.js`: add `onnx` and `txt` to `assetExts` so the model and vocab bundle as assets.
+- `babel.config.js`: `babel-preset-expo` (handles Reanimated). Add the import-meta transform only if a dependency needs it.
+- `tsconfig.json`: extends `expo/tsconfig.base`, `strict: true`, path alias `@/*` to `src/*`.
+- `eslint.config.js`: `eslint-config-expo` plus a rule banning imports of `react-native`/`expo*` inside `src/engine/**`.
+- `jest.config.js`: `jest-expo` preset; engine tests run in plain node environment for speed.
+- `package.json` scripts: `start`, `android`, `prebuild`, `typecheck`, `lint`, `check:design`, `test`, `verify` (typecheck, lint, check:design, test), `doctor`.
+
+---
+## 7. Architecture
+
+### 7.1 Layers and dependency rules
+
+```
+UI (app/, src/ui, src/features)
+   ↓ reads/writes
+State (src/state)  ──►  Engine (src/engine, pure TS)
+   ↓                        ↑
+Services (src/services)  ──►  Data (src/data)  ◄──  AI layer (src/ai)
+   ↓                                                  ↓
+Native module (modules/system-eyes)             Intelligence (src/intelligence)
+```
+
+- **Engine** imports nothing from React Native or Expo. It receives time, randomness and storage through injected interfaces, so every rule is unit-testable.
+- **UI** never contains game rules. It calls engine functions through stores and renders results.
+- **AI layer** never writes to SQLite. Its only outputs are a validated plan, validated world changes, and memory file patches through the tool layer.
+- **Data layer** is the only code that touches SQLite, through repositories.
+- **Services** wrap platform APIs (notifications, background, health, usage, secure store) behind small interfaces so they can be faked in tests.
+
+### 7.2 Time and the day
+- All timestamps are epoch milliseconds. Dates are local `YYYY-MM-DD` strings.
+- **Day boundary** defaults to 04:00 local (D-003) so late-night play belongs to the previous day. It is a setting. All "which day is it" logic goes through `engine/clock.ts`, which takes an injected `now()` and the user's time zone.
+- Handle DST changes and time zone travel explicitly in tests.
+- **No background JS timers.** Timers are computed from stored timestamps on resume and by scheduled notifications. Never rely on `setInterval` surviving.
+
+### 7.3 Data flow of a plan
+1. AI returns plan JSON, validated by `plan/validate.ts` (section 10).
+2. `plan/compile.ts` turns the plan into runtime rows (dungeons, quests, sealed events, rules, question cards, reply lines) stored in SQLite, and exports **native watch rules** for the Kotlin watcher.
+3. The engine evaluates triggers on events and on app resume. State changes go through the state machines (section 9). Rewards and penalties are computed by `engine/economy`.
+4. Stores expose derived state to the UI. Scheduled notifications are reconciled from stored state (section 15).
+
+### 7.4 Events
+A small typed event bus inside the engine layer (`quest_accepted`, `quest_completed`, `quest_declined`, `quest_expired`, `idle_detected`, `scroll_threshold_hit`, `day_closed`, `day_missed`, `app_opened`, `health_synced`, `question_answered`, `weekly_review_due`, `plan_ready`). Native-originated events are stored in a file by the Kotlin service and drained into the bus when the app is next active.
+
+### 7.5 Error handling principles
+- Never crash on bad AI output. Validate, retry, fall back (section 12.5).
+- Never show raw errors. Use the design's copy rule: say what happened and what to do, in one sentence.
+- Every async boundary has a timeout and a typed error.
+- Log to a local ring buffer (`ops/app.log`, last 500 lines) for debugging. Redact secrets.
+
+---
+
+## 8. Data layer
+
+### 8.1 SQLite (operational state)
+One database file, opened once as a singleton. Enable WAL and foreign keys. Migrations are numbered, forward-only, idempotent, tracked with `PRAGMA user_version`, and run before the UI renders.
+
+| Table | Key columns |
+|---|---|
+| `meta` | key, value |
+| `settings` | key, value_json (mode, persona, mode_locked_until, complete_day_time, auto_run_time, plan_length_days, day_boundary, quiet_hours, signal toggles, sound, haptics, ai provider non-secret fields) |
+| `progress` | single row: level, xp_into_level, rank, streak, best_streak, last_opened_date, shields, world_phase, weeks_since_stat |
+| `ledger` | id, at, currency (xp, gold, keys, shards), amount, reason, ref_type, ref_id. Wallet balances are the sum of the ledger (cached in `progress`/store) |
+| `days` | id, local_date, plan_id, state (planned, active, closed, auto_closed, missed), opened_at, closed_at, debrief_json, tally_json, days_missed_before, penalties_json |
+| `plans` | id, created_at, for_dates_json, status (drafting, validated, active, amended, closed, reviewed), source (ai, fallback, mock), model, plan_json, validation_errors_json, tokens_in, tokens_out |
+| `dungeons` | id, plan_id, name, rank, theme, state, window_start, window_end, reward_json, failure_json |
+| `quests` | id, plan_id, dungeon_id, floor_index, kind (normal, boss, hidden, interrupt, setup), title, objective, target_json, timer_json, state, reward_json, stakes_json, cue, two_min_json, identity_vote, need_tag, effort_min, intensity, category, verification_json, predicted_p, lines_json, sealed, condition_json, window_json, started_at, ended_at, result_json |
+| `sealed_events` | id, plan_id, type (hidden_quest, interrupt, question, random), condition_json, window_start, window_end, rolled_at, fire_at, fired_at, state |
+| `question_cards` | id, plan_id, type (single, multi, slider, ranking, text), prompt, options_json, target_file, reason, state, answer_json, answered_at |
+| `stats` | id, name, description, evidence_json, value, created_at |
+| `stat_events` | id, stat_id, delta, source, at |
+| `titles` | id, name, description, evidence, earned_at |
+| `codex_sets` | id, name, theme, size, state, completion_reward_json |
+| `codex_items` | id, set_id, name, rarity, flavor, hint, hidden, earned_at, source_json |
+| `inventory` | item_key, count (streak_shield, quest_reroll, rest_pass, xp_boost, cooldown_lift) |
+| `gate_state` | pulls_total, pity_rare, pity_epic, pity_legendary, banner_json |
+| `market_stock` | id, item_json, price, currency, valid_until, plan_id |
+| `predictions` | id, ref_type, ref_id, predicted_p, actual, error |
+| `decisions` | id, at, run_id, text |
+| `ai_runs` | id, kind (nightly, weekly, awakening, midday), started_at, finished_at, model, tokens_in, tokens_out, status, error |
+| `usage_digests` | id, day_id, json |
+| `embeddings` | id, source_type, source_id, text, model_version, vector (BLOB), created_at |
+| `event_log` | id, at, type, payload_json |
+
+Repositories live in `src/data/repositories/`, one per table group, and return typed objects. Writes that must be atomic (day close, reward payout, gate pull) run in one transaction.
+
+### 8.2 Memory files (the AI's knowledge)
+Stored under the app's document directory in `memory/`. These are the AI's working files, separate from SQLite.
+
+```
+memory/
+├─ MAP.md                    generated by code on every change; never edited by the AI
+├─ core/                     read-only for the AI. Seeded from assets/memory-seed/, hash-checked each launch
+│  ├─ identity.md            who the System is, voice, what it never does
+│  ├─ rules.md               frozen economy, modes, states, UI grammar (summary for the AI)
+│  └─ personas/              default.md, sarcastic.md, cute.md (style guides)
+├─ user/
+│  ├─ profile.md             who the user is; includes the needs map (weights, confidence, evidence)
+│  ├─ patterns.md            observed behavior patterns
+│  └─ goals.md               current goals
+├─ world/                    the world bible
+│  ├─ stats.md               stats the AI created, why, and the evidence each declares
+│  ├─ classes_titles.md
+│  ├─ codex.md               set themes and items
+│  └─ lore.md
+├─ quests/
+│  ├─ history_summary.md     compacted history
+│  └─ archive/               raw day digests (rarely read)
+├─ ops/
+│  ├─ schedule.json          the AI's own wake rules, bounded by code
+│  ├─ events.json
+│  └─ decisions.log          rolling, last 30 entries
+└─ scratch/
+   └─ notes_to_self.md       handoff notes
+```
+
+### 8.3 File rules (enforced in `src/ai/memory`)
+- **First line of every file is a one-line description header.** The map generator reads it. A missing header is an error on write.
+- **Size budgets** (tokens, approximated as characters divided by 4): profile 2500, patterns 2000, goals 800, stats 1200, classes_titles 800, codex 1500, lore 800, history_summary 2000, notes_to_self 400, decisions.log last 30 entries. Exceeding a budget rejects the write with an error telling the AI to compact first.
+- **Section reads and patch writes.** Reads accept an optional heading to return one section. Writes are `replace_section` or `append_section`, never whole-file overwrite, except during compaction.
+- **`core/` is read-only** at the tool layer. Reject any write. Verify seed hashes at launch and re-seed if tampered.
+- **Read-before-write.** Writing to `world/*` or submitting `world_changes` requires that `world/stats.md` was read in the same run. Otherwise the tool returns an error instructing it to read first.
+- **Archive on close.** After each closed day, write the raw digest to `quests/archive/YYYY-MM-DD.json`.
+
+### 8.4 What the AI can and cannot write
+| AI can | AI cannot |
+|---|---|
+| Patch files in `user/`, `world/`, `quests/history_summary.md`, `ops/`, `scratch/` | Write `core/`, `MAP.md` |
+| Submit a plan and `world_changes` proposals (new stat, set, title, class), all validated by code | Write SQLite rows directly, set XP, change odds, prices outside bounds, penalties, or budgets |
+
+---
+
+## 9. Domain model and state machines
+
+All transitions live in `src/engine/*/…Machine.ts` as pure functions that return the new state or throw a typed `IllegalTransition`. Tests cover every legal and illegal transition.
+
+### 9.1 Day
+States: `planned`, `active`, `closed`, `auto_closed`, `missed`.
+
+| From | To | Trigger |
+|---|---|---|
+| planned | active | Day start reached or plan revealed (first app open that day) |
+| active | closed | User taps Complete Day |
+| active | auto_closed | Background auto-run at the set time, or catch-up on next open if it was due |
+| (no open at all) | missed | On next app open, each calendar day after the last opened day with no open is marked missed, then penalties apply |
+
+Rules: only the **last opened day** is ever reconciled. Missed days never go to the AI, only `days_missed` does. A day closed with zero quests done is `closed`, not `missed`.
+
+### 9.2 Quest
+States: `offered`, `accepted`, `in_progress`, `completed`, `partial`, `declined`, `expired`, `rerolled`, plus `sealed` (not yet visible).
+
+| From | To | Trigger |
+|---|---|---|
+| sealed | offered | Condition met or random window rolled |
+| offered | accepted | User accepts |
+| offered | declined | User vetoes (allowance by mode) or declines an interrupt |
+| offered | rerolled | User uses a reroll item |
+| accepted | in_progress | Start pressed (timer starts for finish-by quests) |
+| in_progress | completed / partial | User marks done or verification passes |
+| offered, accepted, in_progress | expired | Timer ends, or day closes |
+
+Timer types: `start_within` (must start within X minutes of being offered) and `finish_by` (must finish within X minutes of starting or by a clock time).
+
+### 9.3 Dungeon
+`locked → discovered → open → entered → floor_cleared → boss → cleared`, with `collapsed` (not cleared in time) and `abandoned`. Failure consequence by mode: Standard reopens smaller the next plan, Hard and No Mercy apply a rank-progress cost (section 11.6).
+
+### 9.4 Plan
+`drafting → validated → active → amended → closed → reviewed`. Only `validated` plans can become `active`. Fallback plans are marked `source: fallback`.
+
+### 9.5 Other states
+- **Day type:** normal, boss day, recovery, rest, catch-up.
+- **User state** (derived, not stored long-term): active, idle, scrolling, in-quest, resting, sleeping, away.
+- **Overrides:** sick, travel, exams, leave-me-alone. While an override is on: no interrupts, no penalties for that day (explicit exception), plans shrink to a minimum, and the Core shows the resting look.
+- **World phase:** awakening (until first plan closes), calibration (first 7 closed days, confidence low), growth (default), plateau (AI proposes, code confirms after three weeks of flat stats), maintenance (user or AI+code after eight or more weeks of steady streak). Phase affects the taper of game rewards (section 11.8).
+- **Mode:** standard, hard, no_mercy. **Persona:** default, sarcastic, cute (extensible via files).
+
+---
+
+## 10. The plan contract and validator
+
+The plan schema is defined once in `src/engine/plan/schema.ts` with zod. The AI's JSON Schema is generated from it. The validator returns a list of structured errors that are fed back to the AI on retry.
+
+### 10.1 Plan fields
+- `version`, `plan_id`, `for_dates` (1 or 2 local dates), `generated_at`, `mode`, `persona`, `day_type`, `focus_need`
+- `dungeons[]`: `name`, `rank`, `theme`, `entry_condition?`, `window`, `floors[]` (each a full quest), `boss_floor` (a quest), `failure_outcome`, `reward_intent`
+- `quests[]` standalone (setup quests, hidden, interrupts), each with: `title`, `objective`, `target` (value, unit), `timer` (type, minutes or clock), `difficulty` (1 to 5), `reward_multiplier`, `stakes` (kind, level 0 to 3), `cue`, `two_min_version`, `identity_vote`, `need_tag`, `effort_min`, `intensity` (1 to 5), `category`, `verification` (self, usage, health with parameters), `predicted_p` (0 to 1), `lines` (reply variants)
+- `sealed[]`: `id`, `type` (hidden_quest, interrupt, random_event, question), `payload_ref`, `condition` (section 10.3), `window`, `max_fires`
+- `rules[]`: contingency if-then, using the same condition language, with actions (reveal, shrink, add_two_min, set_day_type)
+- `questions[]`: question cards (input type, prompt, options, target file, reason)
+- `lines`: pre-written lines for the day: day open line, system lines per state, close-day line, insight candidates
+- `gate_theme`, `market_stock[]` (AI flavor; code sets price and effect)
+- `world_changes?`: proposals for new stat, new set and items, new title, class change
+- `wake_triggers[]`: rare mid-day AI wakes (reason, condition)
+- `predictions`: day-level predicted completion
+- `memory_notes`: one or two handoff lines
+
+### 10.2 Code-owned bounds (validator rejects violations)
+All numbers live in `engine/constants.ts` and are tunable. Proposed defaults:
+
+| Rule | Default |
+|---|---|
+| Active dungeons per plan day | 1 |
+| Floors per dungeon | 2 to 5, last is the boss floor |
+| Quests per day including sealed | at most 8 |
+| Interrupt quests per day | at most 2; timer 1 to 10 min; effort at most 5 min; intensity at most 3 |
+| Hidden quests per day | at most 2 |
+| Question cards per day | at most 2 |
+| `start_within` timer | 5 to 240 min |
+| `finish_by` timer | 2 to 720 min and not past the day's end |
+| Total daily effort (sum of `effort_min`) | Standard 90, Hard 150, No Mercy 200 |
+| Mean `predicted_p` | within the mode target: Standard 0.75, Hard 0.60, No Mercy 0.50 (allowed band: minus 0.15 to plus 0.10) |
+| Reward | Never set directly. AI supplies `difficulty` and `reward_multiplier` (0.8 to 1.2); code computes xp, gold and keys |
+| Stakes level | 0 to 3, scaled by mode; level above mode cap is rejected |
+| New stats | at most 1 per 7 days, total at most 6, initial 3 |
+| Codex sets | one active set, size 6 to 12 |
+| New titles | at most 1 per day |
+| Text lengths | title at most 40 chars, objective at most 140, System line at most 12 words |
+| Anti-repetition | quest title plus objective embedding cosine below 0.85 against the last 14 days (lexical fallback if the model is unavailable) |
+| Copy style | no ALL CAPS words of 4 or more letters, no emoji, no exclamation marks in the default persona |
+| Safety floor (section 11.9) | Hard fail |
+
+### 10.3 Condition language (JSON, evaluated by pure TS and mirrored natively where needed)
+Combinators: `all`, `any`, `not`. Leaves:
+`time_between {from,to}`, `random_window {from,to,seed}`, `quest_state {quest_id,state}`, `floors_done_before {time}`, `streak_gte {n}`, `day_type_is`, `idle_minutes_gte {n}`, `user_state_in [...]`, `scroll_minutes_gte {n, window_min, categories[]}`, `completed_count_gte {n}`, `tag_present {tag}` (from the on-device note tagger), `mode_is`.
+Usage-based leaves are exported to the native watcher (section 14).
+
+### 10.4 Compile step
+`compile(plan)` validates ids and references, assigns UUIDs, writes rows, schedules sealed events (rolls random windows with a seeded RNG), exports native rules, and returns a summary. It is idempotent per `plan_id`.
+
+---
+
+## 11. Engine modules and tuning constants
+
+All numbers below are **proposed defaults** to be tuned. Keep them in `src/engine/constants.ts` only.
+
+### 11.1 Levels and ranks
+`xpToNext(level) = round(60 + 45 × level^1.25)`. Rank bands: E levels 1 to 9, D 10 to 19, C 20 to 34, B 35 to 54, A 55 to 79, S 80 and up.
+
+### 11.2 Quest rewards
+Base xp by difficulty 1 to 5: 10, 20, 35, 55, 80. Gold is half the xp, rounded. Final = base × `reward_multiplier` × (1 + streak bonus). Streak bonus is 2% per consecutive closed day, capped at 30%. The base is always paid on completion; partial pays 50%.
+
+### 11.3 Roll (variance on extras only)
+On completion roll: normal 80%, bonus 17%, critical 3%. Bonus adds 50% extra gold and a 25% chance of 1 key. Critical adds 100% extra gold, 25% extra xp and a guaranteed key. Base reward is never affected.
+
+### 11.4 Keys and Gates
+Keys: 1 per boss floor cleared, 1 per 3 completed quests (counter carries over), 1 on a critical. A pull costs 3 keys. Odds: common 70, rare 25, epic 4, legendary 1. **Pity:** rare or better guaranteed at pull 10, epic or better at 40, legendary at 90, counters persist and are shown to the user. Duplicates convert to shards: common 1, rare 3, epic 8, legendary 20. Shop guaranteed pick costs: rare 15, epic 40, legendary 100 shards. Loot effects are light only: streak shield, reroll, rest pass, xp boost up to +10% for 24 hours, cooldown lift. Nothing may skip a quest.
+
+### 11.5 Modes
+| | Standard | Hard | No Mercy |
+|---|---|---|---|
+| Target completion | 0.75 | 0.60 | 0.50 |
+| Missed day | Streak resets, streak bonus lost, nothing earned | Plus 10% of banked xp and gold per missed day, weekly cap 25% | Plus 20% per missed day, weekly cap 40%, rank slip rule below |
+| Vetoes per week | 3 | 1 | 0 |
+| Dodged quest | Noted | Called out, stakes level plus 1 | Stakes level plus 1 and the quest returns next plan until cleared |
+| Voice | Cold, terse | Blunt | Blunt, calls out every dodge |
+
+Lock-in: Hard and No Mercy cannot be lowered for 7 days (`mode_locked_until`). Raising is instant.
+
+### 11.6 Penalties and rank slip
+Penalties are percentage-based, applied by `applyMissedDays(state, n, mode)` with per-day and per-week caps. They cut `xp_into_level` and gold and never go below zero. Under No Mercy, if the cut exceeds `xp_into_level`, level drops by at most 1 per penalty batch and at most 1 per week, never below level 1. A **streak shield** absorbs one missed day completely. An **active override** (sick, travel, exams) suspends missed-day penalties for its duration. Dungeon collapse costs: Hard 5% of xp pool, No Mercy 10%.
+
+### 11.7 Budgets (per day, reset at the day boundary)
+Interrupts 2, nudge notifications 4, question cards 2, mid-day AI wakes 2. Interrupt cooldown: 90 minutes after a decline, 45 after an accept. Quiet hours default 22:00 to 07:00 (setting). Budgets are enforced in TS and mirrored in the native watcher.
+
+### 11.8 Taper
+`gamey_weight` drops by phase: calibration 1.0, growth 0.8, plateau 0.6, maintenance 0.4. It scales roll variance display, Gate key income frequency of surprise events, and how often hidden quests appear. Insight and identity content does not taper.
+
+### 11.9 Safety floor (hard code, not prompt)
+- Reject any quest text matching a banned-pattern list (fasting, starving, dehydration, training through pain or injury, extreme weight cutting, etc.) and any quest tagged intensity 5 without a rest day before it.
+- `intensity` and `effort_min` are capped per mode.
+- Mandatory rest cadence: at least 1 recovery or rest day per 7 days; the compiler forces `day_type: rest` if violated.
+- If the user's debrief or note tags include injury, sickness or crisis terms, the next plan is forced to recovery shape and persona is set aside for safety copy (plain voice).
+- Crisis language in any free text triggers the plain-voice safety message with resources, and the persona is dropped.
+
+### 11.10 Other engine pieces
+- **Reply picker:** choose the line by outcome tags in priority order (boss_clear, personal_best, streak_n, on_time, late, partial, dodged, generic). Embedding-assisted matching is a later enhancement.
+- **Fallback plan generator:** previous plan with effort scaled by 0.7, same theme, no sealed content, fresh ids and dates, marked `fallback`.
+- **Stats:** each stat declares evidence sources; `stat_events` are produced from quest results and health or usage signals by evidence rules in code, never by AI assertion alone.
+- **Titles:** granted when the AI proposes a title and code verifies the declared evidence against history.
+- **Prediction scoring:** after close, record predicted versus actual per quest and for the day into `predictions` and the digest.
+
+---
+
+## 12. AI layer
+
+### 12.1 Provider
+- OpenAI-compatible `chat/completions` via `fetch`. Settings: base URL, model (planner), optional cheap model (mid-day wakes), API key in `expo-secure-store`.
+- Prefer JSON-schema structured output when the endpoint supports it; otherwise instruct JSON and parse with fence stripping. Tool calling for the agent loop when supported; otherwise a plain structured-step fallback.
+- Timeouts: 120 s per call. Network retry: 2 with backoff. Validation retry: 2.
+- Record tokens in `ai_runs`.
+
+### 12.2 Prompt assembly (stable prefix for caching)
+1. **System (frozen, identical bytes every call):** identity and voice; world rules; tool contract; design philosophy (restraint, grounding in evidence, calibration to mode target, surprise, the coaching loop from plan.md section 11); memory protocol; safety floor.
+2. **Persona style guide** (from `core/personas/`) and **mode block** (target completion, stakes caps, voice).
+3. **User message (variable):** `MAP.md`, state snapshot (level, rank, streak, mode, persona, active quests, phase, time, why this run), the day digest, retrieved snippets (section 13), and the task instruction (nightly, weekly, awakening or mid-day).
+Keep the frozen prefix first and never interpolate variable data into it.
+
+### 12.3 Tools exposed to the model
+`read_file(path, section?)`, `write_patch(path, section, mode, content)`, `search_memory(query, k)`, `log_decision(text)`, `submit_plan(plan)` (terminal), and `submit_review(result)` for the weekly review. All inputs validated with zod. Tool errors return plain messages the model can act on (for example "Read world/stats.md before changing stats"). Max 12 tool steps per run.
+
+### 12.4 Runs
+- **Nightly** (on `day_closed`): build digest, embed and tag notes, retrieve snippets, run the loop, validate and compile the plan, write memory patches and handoff note, schedule reveal.
+- **Weekly review** (every 7th closed day): longer run. Compact files, merge near-duplicate patterns, review needs map and balance, tune intensity usage, propose stats, titles, sets or class changes.
+- **Awakening** (first run): input is the letter, assessment answers, mode and persona choices. Output: profile.md, goals.md, initial 3 stats, needs map with low confidence, first set theme, first plan (small, strong with little data).
+- **Mid-day wake** (rare, budgeted, cheap model): may only amend the current plan (add or remove a quest, shrink effort, set day type) through `amend_plan`.
+
+### 12.5 Failure handling
+Invalid output: bounce with structured errors, up to 2 retries. Still invalid or unreachable: run the fallback generator, mark `source: fallback`, show the notice "Couldn't plan tomorrow. Using a lighter version of today." and queue a retry on the next app open. Never leave the user without a plan.
+
+### 12.6 Digest (input to the planner)
+Per-quest outcome and timings, prediction versus actual, quest categories and need tags, the usage digest (category minutes, unlock count, longest session, only if permitted), Health Connect summary (steps, sleep, workouts, only if permitted), debrief mood and note with on-device tags, `days_missed`, streak, level, mode, persona, penalties applied, budgets used. No raw app names. No raw location.
+
+### 12.7 Mock planner (build this first)
+`src/ai/mock/` contains a deterministic seeded planner that produces valid plans for any mode and persona from templates, plus a scripted fake provider for tests (including invalid outputs for retry tests). All screens and the whole day loop must be fully playable on the mock planner without any API key. A settings switch selects `mock` or `live`. Property test: for 1,000 seeds the mock output always passes the validator.
+
+### 12.8 Privacy
+The user sees and toggles which signals are shared (usage, health). The planner receives only the digest. The API key never leaves secure store except in the request header.
+
+---
+
+## 13. On-device intelligence
+
+- **Model:** a small sentence-embedding model (MiniLM class, int8 ONNX, tens of MB) bundled as an asset, plus its `vocab.txt`. Copy to the file system on first launch. Pin `model_version` in the `embeddings` table.
+- **Tokenizer:** implement WordPiece in TypeScript (lowercase, basic split, max length 128, `[CLS]`/`[SEP]`). Unit-test against known token ids.
+- **Pipeline:** tokens → ONNX run → mean pooling over non-pad tokens → L2 normalize → Float32 BLOB.
+- **Search:** brute-force cosine over typed arrays loaded from SQLite (fine up to a few thousand vectors).
+- **API (`src/intelligence`):** `embed(text)`, `indexText(sourceType, sourceId, text)`, `search(query, k, filter)`, `similarityToRecent(text, kind, days)`, `tag(text)`, `reindexAll()`.
+- **Tagger:** nearest prototype labels (injury, fatigue, low_energy, motivation, travel, sick, stress, social, sleep, focus) with a threshold; used in digests and condition `tag_present`.
+- **Uses:** memory retrieval before planning, anti-repetition, note tagging, reply matching (later), memory compaction clustering, similar-past-days evidence.
+- **Failure:** if the model cannot load, fall back to lexical token-overlap similarity and keyword tagging. The app must keep working.
+- **Rebuild:** a version bump triggers `reindexAll()` in the background.
+
+---
+## 14. Native module and platform services
+
+### 14.1 `modules/system-eyes` (local Expo module, Kotlin, Android only)
+Built with the Expo Modules API. `expo-module.config.json` declares Android only. Registered through autolinking from `modules/`. Test with `npx expo run:android`.
+
+**Kotlin classes** (under `modules/system-eyes/android/src/main/java/.../`):
+- `SystemEyesModule.kt`: the JS-facing API (below).
+- `UsageDigestBuilder.kt`: reads `UsageStatsManager` events and aggregates.
+- `CategoryResolver.kt`: package to category using `ApplicationInfo.category` plus a small curated map (social, video, games, messaging, browser, productivity, other). Nothing but categories leaves this class.
+- `WatcherService.kt`: foreground service that evaluates native watch rules once a minute.
+- `RuleStore.kt`: persists the active watch rules and daily counters (SharedPreferences or a small JSON file).
+- `InterruptPresenter.kt`: delivers an interrupt by the best available tier.
+- `OverlayView.kt`: the draw-over-apps interrupt UI, built to mirror design.md section 15.4 (tokens, font files, radii).
+- `EventSink.kt`: appends events to `events.jsonl` in app files for JS to drain.
+- `SystemSettingsHelper.kt`: intents for usage access, overlay, battery optimization, exact alarms and full-screen intent settings.
+- `BootReceiver.kt`: restarts the watcher after reboot if enabled.
+
+**TypeScript facade** (`modules/system-eyes/index.ts`), wrapped by `src/services/usage.ts`:
+
+| Function | Returns / does |
+|---|---|
+| `hasUsageAccess()` and `openUsageAccessSettings()` | Permission state and opening the special-access screen |
+| `getUsageDigest(sinceMs, untilMs)` | `{ screenMinutes, unlocks, byCategory, longestSessionMin, topCategories }` |
+| `getSessionInfo()` | `{ category, sessionMinutes, idleMinutes }` for the current session |
+| `startWatcher(rulesJson)` and `stopWatcher()` | Starts or stops the foreground service with the compiled watch rules |
+| `updateBudgets(json)` | Pushes day boundary, quiet hours, caps and cooldowns |
+| `showInterrupt(payloadJson)` | Presents an interrupt now (used when JS is alive) |
+| `drainEvents()` | Returns and clears events written while JS was not running |
+| `canDrawOverlays()` and `openOverlaySettings()` | Overlay permission |
+| `canUseFullScreenIntent()` and `openFullScreenIntentSettings()` | Android 14 and up check |
+| `isIgnoringBatteryOptimizations()` and `requestIgnoreBatteryOptimizations()` | Opens the system screen; optional |
+| `canScheduleExactAlarms()` and `openExactAlarmSettings()` | Optional exact timing |
+
+### 14.2 Watcher behavior
+- Polls once a minute (not faster) using usage events. Evaluates only rules compiled from the plan (scroll minutes in a category set, idle minutes), inside their time windows.
+- Enforces **natively** the same budgets as the JS engine: max interrupts per day, cooldown after decline, quiet hours, override flag. If JS is dead, the service still behaves correctly.
+- When a rule fires: write an event, then deliver by tier.
+- Persistent notification: a low-importance channel with short sentence-case text ("Watching for scroll time"), no icon clutter. Foreground service type `specialUse` with the required manifest property.
+- Starts only if the user enabled "sight" and usage access is granted. Stops when disabled.
+
+### 14.3 Interrupt delivery tiers
+1. **Overlay** (`SYSTEM_ALERT_WINDOW` granted): native overlay view, the full takeover look.
+2. **Full-screen intent** (if `canUseFullScreenIntent()`): high-priority notification that launches the app's interrupt route.
+3. **Heads-up notification** with Accept and Decline actions (always available).
+Tapping or accepting from any tier deep-links to `app/interrupt.tsx` with the quest id. The result (accepted, declined, expired) is written as an event and reconciled in JS.
+
+### 14.4 Health Connect (`src/services/health.ts`)
+- Check availability. On devices where Health Connect is missing, hide the feature quietly.
+- Request read permission for steps, sleep sessions and exercise sessions only.
+- `getDaySummary(localDate)` returns steps, sleep hours and workouts. Cache per day. Used for verification (`verification.health`) and for the digest. Handle permission revoked at any time.
+
+### 14.5 Permission flows (`src/services/permissions.ts`)
+Each special permission has a state machine: unknown, granted, denied, unavailable. Present them in Awakening and Settings as **unlocks** per design.md section 15.12 ("Sight" for usage, "Awake" for battery exemption, and so on). Always provide a way to continue without granting. Re-check on app resume because the user returns from system settings.
+
+---
+
+## 15. Notifications, background work and auto-run
+
+### 15.1 Channels (Android)
+`system` (default importance: plan ready, day reminders), `interrupt` (high), `quiet` (low: watcher). Use the notification icon from `expo-notifications` plugin config (white on transparent, Core glyph).
+
+### 15.2 Scheduled notifications (`src/services/notifications.ts`)
+- **Quest timer expiry** for each active quest.
+- **Plan ready** at the morning reveal time.
+- **Uncompleted day** at Complete Day time plus 30 minutes, and once the next morning if still open. Sentence case, one line, e.g. "Yesterday is still open."
+- **Nudges** only as authored in the plan, within the daily nudge budget and quiet hours.
+- A **reconciler** recomputes the wanted notifications from stored state and diffs against scheduled ones (store notification ids per entity). Run it on app start, resume, plan activation and day close. It is idempotent.
+- Exact timing is optional. Request exact-alarm access only if a feature genuinely needs it. Default to approximate and design copy without precise clock promises.
+
+### 15.3 Auto-run (best effort)
+- Setting: auto-run time (off by default). When on, register one `expo-background-task` worker (minimum interval 15 minutes). Remember that WorkManager decides when to run, only runs under battery and network conditions, and some manufacturers kill background apps.
+- The worker's job: if now is past the auto-run time, today's day is `active`, the AI is configured and there is network, then close the day as `auto_closed` and run the nightly plan. Otherwise exit quickly.
+- On every app open: if an auto-run was due and did not happen, offer the normal Complete Day flow. Never double-run (guard with a run lock row in `ai_runs`).
+- Guide the user through the battery exemption when they enable auto-run, with manufacturer-specific hints (`expo-device`). Treat it as optional.
+
+### 15.4 Reveal timing
+Default (D-009): generate the plan right after Complete Day, store it as `validated`, and reveal at the user's morning start time. A setting allows "reveal immediately".
+
+---
+
+## 16. UI implementation rules
+
+### 16.1 Theme module (`src/theme`)
+Export exactly the tokens in design.md sections 4 to 8: colors, type scale and families, radii, spacing, spring tokens (stiffness and damping ratio) and the spring helper (`damping = 2 × ratio × √stiffness`, mass 1), haptic map. Components import only from here. A font swap or color change must be a one-file change.
+
+### 16.2 Primitives and components to build (each with all states)
+`Text` (variants from the scale; sentence case enforced; `maxFontSizeMultiplier` 1.3 on display), `Background` (Skia gradient, glow, grain, pauses when unfocused), `Core` (Skia path morph, breathing, liquid fill, states from design.md section 10), `Button` (primary, system, secondary, quiet), `Chip`, `ShapeCard` and focal card, `Sheet`, `Input` (filled, no border), `Numeral`, `Notice`, `Switch` and segmented pills, `Dock`, `Glyph` set, `Moment` choreography helper (anticipation, burst, settle, skippable, under 2.5 s), `Staggered` entrance helper, reduced-motion hook.
+
+### 16.3 Screens (route, feature, key dependencies)
+| Screen | Route | Notes |
+|---|---|---|
+| Space | `(tabs)/index` | Core, one System line, one primary action, dock auto-fade |
+| Today | `(tabs)/today` | Floors stack top to bottom, boss last, no connectors |
+| Quest | `quest/[id]` | Hero numeral target, timer, cue, stakes chip, two-minute version |
+| Interrupt | `interrupt` | Takeover, Accept (ember) and Decline, consequences as numerals |
+| Complete Day | `complete-day` | Ceremony: tally, rewards, insight, optional debrief, then planning pulse |
+| Return | `return` | Facts, cost in clay numerals, into Complete Day |
+| Plan reveal | `plan-reveal` | Core opens to an arch, dungeon name, Enter |
+| Gate | `gate` | Hold to open, rarity bloom, pity line, odds action |
+| Codex | `(tabs)/vault` | Tonal silhouettes, no outlines |
+| Market | `(tabs)/vault/market` | Two-column shapes, price numerals |
+| You | `(tabs)/you` | Core, level, stats list, titles, history |
+| Awakening | `awakening/*` | One focus per scene; letter page; mode; persona; permissions; Complete Day time |
+| Question card | `question` | Sheet, one tap answers |
+| Settings | `(tabs)/you/settings/*` | Plain list, only settings that exist |
+
+### 16.4 Design lint (`scripts/check-design.ts`, runs in `npm run verify` and CI)
+Fail on, outside `src/theme/` and the allow-list: `borderWidth`, `borderColor`, `borderTopWidth` and similar (allow only for accessibility focus rings and explicit chart lines, via an allow-list file); `textTransform: 'uppercase'`; hex color literals; literal `fontFamily` strings; spring numbers; emoji characters in string literals; string literals in UI files that are fully uppercase and 4 or more letters; `withTiming` or `Animated.timing` on spatial properties (warn). The AI-copy validator also rejects uppercase and emoji in generated text.
+
+### 16.5 Edge-to-edge and system UI
+Transparent system bars, light icons on dark. Use `react-native-safe-area-context` for insets. Don't use removed `StatusBar` props (`backgroundColor`, `translucent`). Use `requestIdleCallback` instead of the removed `InteractionManager`. Use a `View` with an absolute `Image` instead of the deprecated `ImageBackground`.
+
+### 16.6 Performance rules
+Animate transform and opacity on the UI thread. One Skia canvas for ambient layers; pause when unfocused; cap at 30 fps if needed. No blur. Lists use recycling if long (most screens are short). Verify 60 fps on a mid-range Android device.
+
+---
+
+## 17. Build, CI and release (GitHub Actions, no EAS, no server)
+
+### 17.1 How the build works
+`expo prebuild --platform android` generates `android/` from config and plugins (CNG). `./gradlew :app:assembleRelease` builds the APK on the GitHub runner. The release APK is signed with a keystore stored in GitHub secrets, injected by the local config plugin `plugins/withReleaseSigning`. Without the secrets (local builds) it signs with the debug key so development is unaffected.
+
+### 17.2 `plugins/withReleaseSigning`
+A config plugin that edits the generated `app/build.gradle`: adds a `release` signing config reading `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` from the environment, and uses it for `release` only when all four are present. Also sets version name from `package.json`.
+
+### 17.3 Secrets (repo Settings, Secrets and variables, Actions)
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Document keystore creation (`keytool`, base64 encoding, backup warning) in `docs/RELEASING.md`. Never commit keystores. Losing the keystore means users must uninstall to update.
+
+### 17.4 Workflows (starting points; verify action versions are current when you create them)
+
+**`.github/workflows/ci.yml`**: on pull request and push. Steps: checkout, Node 22 with npm cache, `npm ci`, `npx expo-doctor`, `npm run typecheck`, `npm run lint`, `npm run check:design`, `npm test -- --ci`.
+
+**`.github/workflows/build-apk.yml`**: on `workflow_dispatch` and push to `main`.
+
+```yaml
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install --clean
+      - name: Decode keystore
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+      - name: Assemble release APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-system-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+```
+
+**`.github/workflows/release.yml`**: on push of tags `v*.*.*`. Same build steps, then publish a GitHub Release with the APK attached (for example with `softprops/action-gh-release`, with `permissions: contents: write`). Generate notes from commits.
+
+Notes for the agent:
+- If Gradle cannot find the NDK, read the NDK version from the generated Android project and install it explicitly with `sdkmanager`. Don't hardcode a version from memory.
+- The Expo SDK 58 template enables R8 in release builds. Test the **release** APK on a device, because R8 can strip classes that libraries reach by reflection. Add keep rules through `withProguardRules` for `onnxruntime`, Health Connect, and `system-eyes`.
+- Expect a long first build. Gradle caching via `setup-gradle` speeds later runs.
+- Add a `free-disk-space` step only if the runner runs out of disk.
+- Build only `arm64-v8a` and `armeabi-v7a`. Skip x86 (emulators) unless needed.
+
+### 17.5 Local build commands
+`npx expo prebuild -p android --clean`, `npx expo run:android` (development build), `npx expo start --dev-client`, `npx expo run:android --variant release` (release test; some notification issues only reproduce correctly in release).
+
+---
+
+## 18. Testing and QA
+
+### 18.1 Automated
+- **Engine unit tests** with a fake clock: every state machine (legal and illegal transitions), missed-day penalty math and caps, streak and shield, rewards and roll distributions, pity guarantees (simulate 10,000 pulls: guarantees always hold), economy ceilings (rewards never exceed bounds), budgets and cooldowns, condition evaluator, compile idempotence, fallback generator, reply picker, safety floor rejections, DST and day-boundary edge cases.
+- **Validator golden tests:** a folder of valid and invalid plan fixtures with expected errors (including all-caps copy, emoji, over-cap effort, out-of-band predictions, unsafe text).
+- **Memory tests:** size budgets, header requirement, read-before-write, `core/` read-only, map regeneration, section patching.
+- **Orchestrator integration tests** with the scripted fake provider: success, invalid-then-valid, always-invalid then fallback, network failure, token and step limits, double-run lock.
+- **Mock planner property test:** 1,000 seeds always validate.
+- **Embedding tests:** tokenizer known ids, cosine sanity, lexical fallback.
+- **Component tests** (React Native Testing Library) for Button, Chip, Core states labels, Complete Day sequence logic. Keep them light.
+- **Design lint** in CI.
+
+### 18.2 Manual device QA (record results in section 23)
+Devices or emulators: Android 8 (minSdk), Android 13, Android 14 or newer; one low-end phone; and if possible Samsung and Xiaomi for background behavior.
+Scenarios: fresh install and Awakening; full day with all quests; partial day; zero-quest close; missed four days then return; offline all day then sync; interrupt through each delivery tier; each permission denied and later granted; airplane mode at close time (fallback plan); font scale 130%; reduced motion; TalkBack on Space and Quest; rotation locked to portrait; process death mid-quest and recovery from timestamps; auto-run on and off; release APK installs over previous version.
+
+### 18.3 Budgets
+Cold start under 2.5 s on a mid-range phone; 60 fps on Space and Gate; memory under 250 MB; release APK size target under 80 MB including the model.
+
+---
+## 19. Task list
+
+**How to read:** work phases in order (a phase may overlap the next once its engine pieces exist). Each task has an ID, what to do, the files it touches, and **Done when** (the acceptance check). Tick `[x]` when done and verified. Milestones: **M1** end of Phase 5 (a full day is playable on the mock planner), **M2** end of Phase 7 (all game systems playable), **M3** end of Phase 8 (platform integrations work on device), **M4** end of Phase 11 (release candidate APK from GitHub Actions).
+
+Every task also implies: tests where logic exists, `npm run verify` passes, file map (5.2) and decisions (21) updated.
+
+---
+
+### Phase 0: Bootstrap and infrastructure
+
+- [ ] **T0.1 Create the project.** `npx create-expo-app@latest` (SDK 58, TypeScript, Expo Router). Remove template demo code and assets. Set `platforms: ["android"]`, portrait, dark. *Files:* project root, `app.config.ts`. **Done when:** the empty app builds and launches on an Android device or emulator.
+- [ ] **T0.2 Place the docs.** Ensure `/docs/plan.md` and `/docs/design.md` exist (copy if missing) and this file is at the root. **Done when:** all three are committed.
+- [ ] **T0.3 Install base dependencies** from section 4 with `npx expo install` (core, state, data, platform, dev tooling). **Done when:** `npx expo-doctor` reports no errors.
+- [ ] **T0.4 Tooling config.** `tsconfig` strict with `@/*` alias; ESLint (`eslint-config-expo`) with the rule banning RN/Expo imports in `src/engine/**`; Prettier; Jest (`jest-expo`, plain node environment for `src/engine`); npm scripts from 6.3. **Done when:** `npm run verify` runs (even with no tests yet) and passes.
+- [ ] **T0.5 `app.config.ts`** per 6.1 with dynamic `versionCode`. Create the three local plugins as minimal working stubs (`withSystemEyes`, `withReleaseSigning`, `withProguardRules`). **Done when:** `npx expo prebuild -p android --clean` succeeds.
+- [ ] **T0.6 Repo hygiene.** `.gitignore` per 5.1, folder skeleton from 5.1 with empty index files only where needed, `docs/RELEASING.md` stub. **Done when:** `git status` shows no generated or secret files.
+- [ ] **T0.7 First dev build.** `npx expo run:android` installs a development build and runs on a device or emulator. **Done when:** the app launches with the Space background color and no red screens.
+- [ ] **T0.8 CI workflow** `ci.yml` (17.4). **Done when:** a push runs install, doctor, typecheck, lint, design check, tests, all green.
+- [ ] **T0.9 APK workflow** `build-apk.yml` (17.4) producing an APK artifact (debug-signed when no secrets). **Done when:** a manual run uploads an installable APK that launches.
+- [ ] **T0.10 Release signing and release workflow.** Implement `withReleaseSigning`, write `docs/RELEASING.md` (keytool command, base64 encoding, the four secrets, backup warning), add `release.yml` for `v*.*.*` tags. **Done when:** with secrets present, the artifact is signed with the release key (verify with `apksigner verify`), and without secrets the build still works.
+- [ ] **T0.11 Design lint skeleton** `scripts/check-design.ts` with the rules in 16.4 and an allow-list file; wired into `verify` and CI. **Done when:** it fails on a deliberately bad sample and passes on the clean repo.
+- [ ] **T0.12 Seed the file map.** Update 5.2 with every file created so far. **Done when:** the map matches the tree.
+
+---
+
+### Phase 1: Theme and design system
+
+- [ ] **T1.1 Tokens.** Implement colors, type scale and families, radii, spacing, shadows exactly from design.md sections 4 to 7. *Files:* `src/theme/*`. **Done when:** every token in design.md exists with the same name and value; a unit test snapshot guards them.
+- [ ] **T1.2 Motion tokens and spring helper.** `spring(stiffness, ratio)` returns `{stiffness, damping: 2×ratio×√stiffness, mass: 1}`; define the seven tokens from design.md 8.2. **Done when:** a test asserts damping values 34, 31, 22.6, 47.6, 123, 80, 56.6 (rounded).
+- [ ] **T1.3 Fonts and splash.** Load Bricolage Grotesque (600, 700) and Figtree (400, 500, 600) before first render, hold the splash until ready, define system sans fallback. **Done when:** no flash of fallback text on cold start.
+- [ ] **T1.4 `Text`** with all variants, enforced sentence case (dev-time warning when a string is fully uppercase and 4 or more letters), `maxFontSizeMultiplier` rules, color roles. **Done when:** renders correctly at 100% and 130% font scale.
+- [ ] **T1.5 `Background`.** Skia vertical gradient `space-lift` to `space`, optional ember glow (6 to 12%), grain (3 to 4%), slow drift, pauses when unfocused or backgrounded. **Done when:** 60 fps on a mid-range device and no CPU use when the app is backgrounded.
+- [ ] **T1.6 Core shape engine.** Outline sampler (about 64 points), rank forms (circle, soft-burst, cookie, clover, flower-like, plus intermediate), point-set morph, breathing. *Files:* `src/ui/core/*`. **Done when:** a dev screen can morph between any two forms smoothly.
+- [ ] **T1.7 Core states** per design.md section 10: idle, quest running with liquid fill, boss, day-ready arch, interrupt expansion, resting, planning pulse. **Done when:** every state renders and transitions with springs; accessibility label reflects state.
+- [ ] **T1.8 Components:** `Button` (primary, system, secondary, quiet), `Chip`, `ShapeCard` and focal card, `Input` (filled, no border, ember caret), `Switch` and segmented pills, `Numeral`, `Notice`, `Sheet`. All states (pressed scale 0.96 with `spatial-fast`, disabled 40%). **Done when:** each matches design.md section 13 with no borders.
+- [ ] **T1.9 Glyphs.** Custom SVG identity glyphs (Space, Today, Vault, You, xp, gold, key) plus a filled icon set for utility icons. **Done when:** all glyphs render crisply at 24 dp, solid only.
+- [ ] **T1.10 `Dock`** per design.md 12: floating pill, four glyphs, selected shows bone pill plus label, fades to 30% after 3 s idle, returns on touch. **Done when:** it works as the `Tabs` tab bar.
+- [ ] **T1.11 `Moment` helper** for the three-beat choreography (anticipation, burst, settle), tap to skip, hard cap 2.5 s to interactive, reduced-motion variant (200 ms fades, static glow). **Done when:** a dev demo plays quest-complete, rarity bloom and rank-up at three intensities.
+- [ ] **T1.12 Haptics map** per design.md section 9 as one wrapper honoring the setting. **Done when:** every mapped event has a call site helper.
+- [ ] **T1.13 Dev gallery route** (guarded by `__DEV__`) showing every component and Core state at 100% and 130% font scale for visual QA. **Done when:** excluded from release builds.
+- [ ] **T1.14 Run the design lint** across `src/ui` and fix findings. **Done when:** clean.
+
+---
+
+### Phase 2: Domain and engine (pure TypeScript, test everything)
+
+- [ ] **T2.1 Domain types** (Day, Plan, Dungeon, Floor, Quest, SealedEvent, QuestionCard, Stat, Title, CodexSet, CodexItem, Wallet, Progress, Mode, Persona, Needs map, Digest). **Done when:** types compile and are exported from `engine/types`.
+- [ ] **T2.2 `constants.ts`** with every tuning number from section 11 and 10.2. **Done when:** no magic numbers exist elsewhere in the engine.
+- [ ] **T2.3 Clock and day boundary** helpers (04:00 default, DST and time zone safe). **Done when:** tests cover DST start and end, travel across zones, and times just before and after the boundary.
+- [ ] **T2.4 Day machine and missed-day detection** (9.1). **Done when:** tests cover closing, auto-closing, a 4-day gap marking exactly the correct days missed, and the rule that only the last opened day is reconciled.
+- [ ] **T2.5 Quest machine and timers** (9.2) including `start_within` and `finish_by`, expiry on day close, partial. **Done when:** all legal and illegal transitions tested; timers derive from timestamps only.
+- [ ] **T2.6 Dungeon machine** (9.3) including collapse and abandon. **Done when:** tested.
+- [ ] **T2.7 Plan schema** in zod and JSON Schema export (10.1). **Done when:** a valid fixture parses and the JSON Schema is generated from the same source.
+- [ ] **T2.8 Validator** (10.2): bounds, effort caps per mode, `predicted_p` band, stakes caps, text limits, copy rules (no all caps, no emoji, no exclamation in default persona), reward fields forbidden, structured error output. **Done when:** golden tests pass for each rule.
+- [ ] **T2.9 Condition evaluator** (10.3) pure, with a context object. **Done when:** every leaf and combinator tested.
+- [ ] **T2.10 Compile** (10.4): rows, ids, seeded RNG for random windows, native watch rule export, idempotent. **Done when:** compiling twice gives identical results.
+- [ ] **T2.11 Levels, ranks, rewards, streak** (11.1, 11.2). **Done when:** tests for curve, rank bands, partial pay and the streak cap.
+- [ ] **T2.12 Roll and keys** (11.3, 11.4 keys). **Done when:** a 100,000-roll simulation matches the distribution within tolerance and the base is never altered.
+- [ ] **T2.13 Gates, pity, shards, shop pricing** (11.4). **Done when:** simulation proves pity guarantees at 10, 40, 90 and counters persist across calls.
+- [ ] **T2.14 Modes, penalties, shield, overrides** (11.5, 11.6) including weekly caps, rank slip and lock-in. **Done when:** tests for each mode across 1 to 14 missed days and with a shield and an override.
+- [ ] **T2.15 Budgets and cooldowns** (11.7). **Done when:** tests for caps, cooldown, quiet hours and reset at the boundary.
+- [ ] **T2.16 Reply picker** (11.10). **Done when:** priority order tested with missing variants falling back to generic.
+- [ ] **T2.17 Safety floor** (11.9) including banned-pattern list, rest cadence enforcement, recovery forcing. **Done when:** adversarial fixtures rejected.
+- [ ] **T2.18 Fallback plan generator** (11.10). **Done when:** output always validates.
+- [ ] **T2.19 World logic:** stat evidence rules and `stat_events`, title verification, codex set and item rules (size 6 to 12, silhouettes, deterministic and random sources, final-slot guarantee), class change gating. **Done when:** tested.
+- [ ] **T2.20 Prediction scoring and world phase transitions** (9.5). **Done when:** tested.
+- [ ] **T2.21 Engine facade and event bus** (7.4) wiring all of the above behind one injectable `Engine` with clock, rng and storage interfaces. **Done when:** an in-memory simulation plays a 14-day run with scripted outcomes and ends in a consistent state.
+
+---
+
+### Phase 3: Data and memory
+
+- [ ] **T3.1 DB singleton and migration runner** (WAL, foreign keys, `user_version`). **Done when:** migrations run once and are idempotent.
+- [ ] **T3.2 Migration 001** creating every table in 8.1 with indexes on foreign keys, dates and states. **Done when:** schema matches 8.1.
+- [ ] **T3.3 Repositories** per table group returning typed objects. **Done when:** CRUD tests against an in-memory or test SQLite pass.
+- [ ] **T3.4 Transactions:** close-day, reward payout, gate pull, penalties applied atomically. **Done when:** a simulated failure mid-transaction leaves no partial state.
+- [ ] **T3.5 Ledger and wallet** (sum of ledger, cached). **Done when:** balances always equal the ledger sum.
+- [ ] **T3.6 Settings repository and secure-store wrapper** for the API key. **Done when:** the key never appears in SQLite, logs or exports.
+- [ ] **T3.7 Memory file layer:** create the directory tree, seed `core/` from `assets/memory-seed/`, verify hashes each launch, re-seed if tampered. **Done when:** deleting a core file restores it on next launch.
+- [ ] **T3.8 `MAP.md` generator** reading description headers and updated times, regenerated on every write. **Done when:** a missing header is rejected and the map is always accurate.
+- [ ] **T3.9 Size budgets and section patching** (8.3). **Done when:** over-budget writes return the compact-first error; patches only touch the targeted section.
+- [ ] **T3.10 Memory tools:** `read_file`, `write_patch`, `search_memory` (lexical until P9), `log_decision`, with `core/` read-only and read-before-write. **Done when:** every rule has a test.
+- [ ] **T3.11 Archive writer** and rolling `decisions.log` (last 30). **Done when:** tested.
+- [ ] **T3.12 Logger ring buffer** with redaction. **Done when:** secrets never appear in the log.
+- [ ] **T3.13 Zustand stores and boot hydration** (progress, day, plan, wallet, settings). **Done when:** app restart restores the exact state.
+- [ ] **T3.14 Write the memory seed content** in `assets/memory-seed/core/`: `identity.md` (who the System is, voice, what it never does), `rules.md` (frozen economy, modes, states, UI grammar, tool contract, safety floor, design philosophy and memory protocol from plan.md sections 7.6, 8, 11 to 15), `personas/default.md`, `sarcastic.md`, `cute.md` (voice rules, vocabulary, humor limits, example lines, quest-framing examples, the "persona never changes rules" clause). Keep each file tight, since the frozen prefix is paid on every call. **Done when:** each file has a description header and the combined frozen prompt is under about 3,500 tokens.
+
+---
+
+### Phase 4: AI layer
+
+- [ ] **T4.1 Provider client:** OpenAI-compatible `chat/completions` with `fetch`, timeouts, retries, JSON-schema output when supported, tool calling when supported, typed errors. **Done when:** tested against the scripted fake provider and a connection-test function.
+- [ ] **T4.2 Prompt builders:** frozen base prefix (byte-stable, hashed in a test), persona block, mode block, variable user message assembly (MAP, snapshot, digest, retrieved snippets, task). **Done when:** a test proves the prefix hash never changes across runs and variable data never enters it.
+- [ ] **T4.3 Digest builder** (12.6) with the usage and health parts optional. **Done when:** golden tests; no raw package names possible by construction.
+- [ ] **T4.4 Agent loop:** tool dispatch, max 12 steps, error returns the model can act on, terminal `submit_plan`. **Done when:** tests cover tool errors, step limit and early termination.
+- [ ] **T4.5 Nightly orchestrator:** digest, tags, retrieval hook, loop, validate with structured-error retry (2), compile, memory patches, handoff note, reveal scheduling, fallback on failure with the notice text. **Done when:** integration tests for success, invalid-then-valid, always-invalid then fallback, network failure.
+- [ ] **T4.6 Awakening orchestrator** (12.4). **Done when:** produces profile, goals, 3 stats, needs map, first set theme and a valid first plan on the mock and with a scripted provider.
+- [ ] **T4.7 Weekly review orchestrator** (compaction, needs map update, proposals validated by code). **Done when:** tested including budget compaction.
+- [ ] **T4.8 Mid-day amend orchestrator** with the cheap model and `amend_plan` limited ops, budgeted. **Done when:** cannot exceed bounds; tested.
+- [ ] **T4.9 Mock planner and scripted fake provider** (12.7). **Done when:** property test over 1,000 seeds passes; the whole app can run on `mock`.
+- [ ] **T4.10 Run lock and `ai_runs` logging** with token accounting. **Done when:** two simultaneous nightly runs cannot occur.
+- [ ] **T4.11 Simulation script** `scripts/simulate-days.ts`: runs N days with scripted outcomes (including partial days, dodges, a gap) through mock or live provider and prints quality metrics (repetition rate, completion band, variety, safety rejections). This is the "hand-simulated prototype" from plan.md section 23, automated. **Done when:** it runs headless and outputs a readable report.
+
+---
+
+### Phase 5: Core loop screens (Milestone M1)
+
+- [ ] **T5.1 Root layout:** fonts, splash, DB and memory init, migrations, store hydration, theme, notification handler, error boundary with the copy rule. **Done when:** cold start reaches Space with correct state.
+- [ ] **T5.2 `(tabs)/_layout`** using `Tabs` with the custom `Dock`. **Done when:** four destinations navigate with spring transitions.
+- [ ] **T5.3 Space screen** (design.md 11): Core, one System line, one primary action, dock fade, optional single quiet caption. Source of the line and action derived from engine state. **Done when:** matches the design checklist (focal point, 70% empty).
+- [ ] **T5.4 Today screen** (design.md 15.2): floor shapes top to bottom, current floor bone, cleared sage, locked surface-1, boss largest ember-container, no connectors. **Done when:** reflects live engine state.
+- [ ] **T5.5 Quest screen** (design.md 15.3) with timestamp-based timer, liquid fill, two-minute version, stakes and reward chips. **Done when:** survives process death and resume correctly.
+- [ ] **T5.6 Completion flow:** payout transaction, roll Moment, reply line from the picker, Notice, haptics, dungeon and floor progression. **Done when:** rewards equal engine output exactly; ledger updated.
+- [ ] **T5.7 Sealed content runtime:** evaluator runs on resume, events and a foreground interval; reveal animation for hidden quests; budgets enforced. **Done when:** a sealed quest appears exactly when its condition is met.
+- [ ] **T5.8 Complete Day ceremony** (design.md 15.5): tally count-up, up to three reward numerals, roll bursts, insight line, optional mood chips and one-line note, planning pulse. **Done when:** closes the day atomically and triggers the nightly run.
+- [ ] **T5.9 Return screen and missed-day application** (design.md 15.6). **Done when:** a simulated 4-day gap applies the exact penalties for the mode and leads into one Complete Day.
+- [ ] **T5.10 Plan reveal** (design.md 15.7) with morning-reveal and reveal-immediately settings. **Done when:** both modes work.
+- [ ] **T5.11 Day lifecycle service:** on app open ensure the active day exists, detect missed days, handle stale days, activate planned days. **Done when:** correct across a simulated week using an injectable clock.
+- [ ] **T5.12 Vertical slice check (M1):** play 7 simulated days on the mock planner inside the app, including a partial day and a 3-day gap. **Done when:** no crashes, state consistent, ledger reconciles, and the design checklist passes on every screen so far.
+
+---
+
+### Phase 6: Awakening, question cards, settings
+
+- [ ] **T6.1 Awakening framework:** one focus per scene, Core forming as progress, no step dots. **Done when:** scenes advance and are resumable after process death.
+- [ ] **T6.2 Assessment scenes:** about five fixed cryptic prompts (the System awakening the user), answered by large pills or short text. **Done when:** answers are stored for the awakening run.
+- [ ] **T6.3 The letter page:** full-screen bone page, ink text, ember caret, no ruled lines; stored verbatim to the archive. **Done when:** survives backgrounding with no loss.
+- [ ] **T6.4 Mode and persona choice** with the lock-in rule shown in plain words and persona preview lines. **Done when:** selections persist and the lock timestamp is set for Hard and No Mercy.
+- [ ] **T6.5 Permission unlock scenes** (usage "Sight", battery "Awake", notifications, Health) with the permission state machines and a skip path; re-check on resume. **Done when:** each path works when granted, denied and skipped.
+- [ ] **T6.6 Schedule setup:** Complete Day time, plan length (1 or 2), morning reveal time, day boundary, quiet hours, auto-run. **Done when:** settings persist and drive the engine.
+- [ ] **T6.7 Awakening finalization:** run the awakening orchestrator (live or mock), planning pulse, fallback if offline, then the first plan reveal. **Done when:** a new user reaches a valid first plan in every provider state.
+- [ ] **T6.8 Question card sheet** (design.md 13.6 and 15.13) with five input types, one-tap answering, quiet Skip, answers recorded and queued for the next run. **Done when:** each type works and never covers a running quest.
+- [ ] **T6.9 Settings screens** (design.md 15.14): letter edit, goals, mode (lock-in respected), persona, plan length, times, auto-run, signal toggles, overrides, AI provider (base URL, model, key, test connection, mock or live), sound and haptics, export data, reset progress. **Done when:** every setting changes real behavior.
+- [ ] **T6.10 Override runtime effects** (sick, travel, exams, leave me alone) per 9.5. **Done when:** penalties suspended, interrupts off, plan shrunk, Core resting.
+
+---
+### Phase 7: Rewards screens (Milestone M2)
+
+- [ ] **T7.1 Gate screen** (design.md 15.8): Core, key count, hold-to-open (about 0.8 s) with building haptics, rarity light leak, reveal on a bone focal card, skippable. **Done when:** rarer pulls get longer anticipation and bigger bursts, all under the 2.5 s interactive cap.
+- [ ] **T7.2 Pull integration:** transactional pull, pity counters, always-visible pity line and Odds action (sheet listing odds). **Done when:** UI numbers match engine and ledger.
+- [ ] **T7.3 Duplicates to shards** animation and shard shop pick. **Done when:** converts correctly and updates the wallet.
+- [ ] **T7.4 Codex screen** (design.md 15.9): tonal silhouettes, hint sheet, hidden entries absent until earned, set completion by fill and reward claim. **Done when:** matches the design with no outlines or question marks.
+- [ ] **T7.5 Market screen and purchase sheet;** inventory use (streak shield, reroll, rest pass, xp boost, cooldown lift) wired to engine effects. **Done when:** each item has a tested effect and cannot skip a quest.
+- [ ] **T7.6 You screen** (design.md 15.11): Core, level and rank, stats list with evidence sheet and soft trend, titles and history only when present. **Done when:** values come from the stat events.
+- [ ] **T7.7 Big moments:** rank-up (Core morph), title unlock, dungeon cleared, boss clear, class change. **Done when:** each uses the three-beat Moment, is skippable, and respects reduced motion.
+- [ ] **T7.8 Insight pipeline:** show plan-authored insight candidates on Complete Day when their evidence holds. **Done when:** an insight never appears without supporting data.
+- [ ] **T7.9 Taper hooks** (11.8) applied to roll display, surprise frequency and hidden quest appearance. **Done when:** gamey weight changes with world phase in a simulation.
+- [ ] **T7.10 M2 check:** play 14 simulated days covering gates, codex completion, market, rank-up and a mode change. **Done when:** no crashes, ledger reconciles, design checklist passes on all screens.
+
+---
+
+### Phase 8: Native and platform integrations (Milestone M3)
+
+- [ ] **T8.1 Scaffold `modules/system-eyes`** (Android only) with the TS facade and a trivial call proven from JS. **Done when:** the dev build calls native and returns a value.
+- [ ] **T8.2 Usage access:** permission check, settings intent, `getUsageDigest`, `CategoryResolver` (category-only output), `<queries>` for launcher visibility. **Done when:** the digest returns plausible category minutes on a real device and never exposes package names to JS.
+- [ ] **T8.3 Digest integration:** usage digest into the daily digest behind the user toggle. **Done when:** off means nothing is read or sent.
+- [ ] **T8.4 Watcher service:** foreground service (`specialUse`), once-a-minute evaluation, `RuleStore`, native budget mirror (caps, cooldowns, quiet hours, override flag), rule export from `compile`. **Done when:** a scroll-threshold rule fires at the right time with the app killed.
+- [ ] **T8.5 Event sink and drain:** `events.jsonl` writer, `drainEvents`, JS reconciliation into the engine. **Done when:** an interrupt accepted while JS was dead is reflected correctly after next open.
+- [ ] **T8.6 Interrupt tier 3:** heads-up notification with Accept and Decline actions. **Done when:** works on all supported versions.
+- [ ] **T8.7 Interrupt tier 2:** full-screen intent with `canUseFullScreenIntent()` check and fallback to tier 3. **Done when:** correct on Android 13 and 14 or newer.
+- [ ] **T8.8 Interrupt tier 1:** native overlay view mirroring design.md 15.4 (tokens, fonts, radii). **Done when:** looks identical in structure to the JS interrupt screen and falls back if the permission is revoked.
+- [ ] **T8.9 Interrupt route in JS** (`app/interrupt.tsx`) and the result flow (accept, decline, expire) with rewards and stakes applied by the engine. **Done when:** all three outcomes tested.
+- [ ] **T8.10 Health Connect:** availability, permission, `getDaySummary`, quest verification via health, digest part. **Done when:** a steps quest completes from real data and revoked permission degrades gracefully.
+- [ ] **T8.11 System helpers:** battery exemption, exact alarm, OEM guidance. **Done when:** each opens the right screen and state re-checks on resume.
+- [ ] **T8.12 Boot receiver** restarts the watcher and notification reconciliation. **Done when:** survives a reboot.
+- [ ] **T8.13 `withSystemEyes` plugin** adding permissions, service, receiver and queries; `withProguardRules` keep rules. **Done when:** a clean prebuild and a release build include everything and the release APK runs the watcher.
+
+---
+
+### Phase 9: Embeddings and on-device intelligence
+
+- [ ] **T9.1 Bundle model and vocab;** configure `metro.config.js` `assetExts`; copy to file system on first launch with integrity check. **Done when:** the files exist after first run and the APK size stays within budget.
+- [ ] **T9.2 WordPiece tokenizer** with tests against known ids. **Done when:** matches reference tokenization on a fixture set.
+- [ ] **T9.3 ORT session wrapper:** load, run, mean pool, L2 normalize, `embed(text)`. **Done when:** similar sentences score higher than unrelated ones on a fixture set; runs on device.
+- [ ] **T9.4 Indexing hooks** for notes, debriefs, quests, digests into `embeddings`. **Done when:** vectors stored with `model_version`.
+- [ ] **T9.5 Search and similarity:** `search`, `similarityToRecent`; wire anti-repetition into the validator and retrieval into the nightly run. **Done when:** a near-duplicate quest is rejected and relevant memory snippets appear in the digest.
+- [ ] **T9.6 Tagger** with prototype labels and thresholds; feeds digest tags and the `tag_present` condition. **Done when:** "ran 3k, knee felt off" yields injury and fatigue tags in a test.
+- [ ] **T9.7 Fallbacks and maintenance:** lexical similarity and keyword tagging when the model cannot load; `reindexAll` on version change. **Done when:** the app works with the model disabled.
+- [ ] **T9.8 Compaction helper** clustering near-duplicate observations for the weekly review. **Done when:** merges are proposed and validated.
+- [ ] **T9.9 Release test** of ORT under R8 with keep rules. **Done when:** embeddings work in the release APK.
+
+---
+
+### Phase 10: Notifications, background and auto-run
+
+- [ ] **T10.1 Notifications service:** channels, permission flow, handler, deep links from taps (quest, interrupt, complete-day). **Done when:** taps open the right route cold and warm.
+- [ ] **T10.2 Reconciler** (15.2): timers, plan ready, uncompleted day, authored nudges; idempotent via stored ids. **Done when:** repeated runs never duplicate or leave stale notifications.
+- [ ] **T10.3 Background task and auto-run worker** with the run lock (15.3). **Done when:** with auto-run on and conditions met the day auto-closes and plans; with conditions unmet it exits harmlessly.
+- [ ] **T10.4 App-open catch-up:** due auto-run not executed, failed planning retry, stale pending plan. **Done when:** each case resolves with correct state.
+- [ ] **T10.5 Budget and quiet-hours enforcement** for all notification sources. **Done when:** caps and quiet hours hold in tests.
+- [ ] **T10.6 Reboot and time-change behavior:** reschedule after reboot, handle manual clock or zone changes. **Done when:** verified on device.
+
+---
+
+### Phase 11: Hardening and release (Milestone M4)
+
+- [ ] **T11.1 Accessibility pass:** labels, contrast checks, 130% font scale, reduced motion everywhere, TalkBack on Space, Quest, Complete Day, Gate. **Done when:** checklist in design.md 17 passes.
+- [ ] **T11.2 Performance pass:** profile Space and Gate on a mid-range phone, cap ambient layers, check memory and cold start against 18.3. **Done when:** budgets met.
+- [ ] **T11.3 Copy audit:** every string in the app against design.md 16 (sentence case, short, no filler). **Done when:** a list of all strings is reviewed and fixed.
+- [ ] **T11.4 Design checklist run** (design.md 21) on every screen with notes recorded in section 23. **Done when:** all twelve checks pass per screen.
+- [ ] **T11.5 Edge cases:** DST and zone travel, clock changes, process death mid-quest and mid-close, low storage, DB corruption recovery (backup then guided reset). **Done when:** each scenario is tested or manually verified.
+- [ ] **T11.6 Data export and reset** (JSON export without secrets; reset with confirmation). **Done when:** export is complete and import-compatible or explicitly one-way, as logged in decisions.
+- [ ] **T11.7 Security and privacy pass:** secret handling, log redaction, confirm no raw package names or raw app lists leave the device, request payload inspection. **Done when:** an audit note is added to section 23.
+- [ ] **T11.8 Release APK QA** across the matrix in 18.2 including R8 behavior. **Done when:** all scenarios pass on the release build from CI.
+- [ ] **T11.9 Versioning and release:** version in `package.json`, changelog, finalize `docs/RELEASING.md`, tag `v0.1.0`, and let `release.yml` publish. **Done when:** a GitHub Release exists with a signed APK that installs.
+- [ ] **T11.10 Retrospective:** update this file, list known issues and a next backlog (the parked items in plan.md section 21 stay parked). **Done when:** sections 22 and 23 are current.
+
+---
+
+## 20. Traceability: where each document section is implemented
+
+**plan.md**
+
+| Section | Implemented in |
+|---|---|
+| 1 to 4 Idea, origin, director/script/stage, day in the life | Architecture 7; T2.21, T5.12 |
+| 5 Daily loop, Complete Day, missed days, auto-run | 9.1, 15.3; T2.4, T5.8, T5.9, T5.11, T10.3 |
+| 6 The plan, nightly flow, mid-day wakes, random-time behavior | 10, 12; T2.7 to T2.10, T4.5, T4.8, T5.7 |
+| 7 Game layer (quests, dungeons, hidden and interrupt, question cards, stats, voice and personas) | 9, 11, 12; T2.5, T2.6, T2.19, T3.14, T5.4 to T5.7, T6.8, T8.4 to T8.9 |
+| 8 Intensity modes | 11.5, 11.6; T2.14, T6.4 |
+| 9 Rewards, gates, codex, market, taper | 11.2 to 11.4, 11.8; T2.11 to T2.13, T7.1 to T7.9 |
+| 10 Adaptation (awakening, letter, needs map, prediction, weekly review, phases) | 12.4, 9.5; T4.6, T4.7, T6.1 to T6.7 |
+| 11 Self-improvement foundation | Frozen prompt content; T3.14, T4.2 |
+| 12 Memory and files | 8.2 to 8.4; T3.7 to T3.11 |
+| 13 Frozen versus free | 7.1, 8.4, 10.2; T2.8 |
+| 14 Environment (signals, states, budgets, tool tiers) | 7.4, 9, 11.7, 12.3; T2.15, T3.10 |
+| 15 Prompts | 12.2; T3.14, T4.2 |
+| 16 Platform and technology | 4, 6, 14, 15, 17; Phases 0, 8, 10 |
+| 17 Embeddings | 13; Phase 9 |
+| 18 Failure handling | 7.5, 12.5; T4.5, T11.5 |
+| 19 Risks | 18, 11.9; T11.* |
+| 20 Screens and UI grammar | 16.3; Phases 5 to 7 |
+| 21 Parked | Not built. Do not implement |
+| 22 Open decisions | Section 21 of this file |
+| 23 Validation and build order | T4.9, T4.11; phase order |
+| 24 Glossary | Use the terms consistently in code and copy |
+
+**design.md**
+
+| Section | Implemented in |
+|---|---|
+| 1 to 3 Intent, references, laws | Design lint (T0.11, T1.14), every screen task |
+| 4 Color, 5 Typography, 6 Shape, 7 Space | T1.1, T1.3, T1.4 |
+| 8 Motion, 9 Haptics | T1.2, T1.11, T1.12 |
+| 10 The Core, 11 The Space | T1.6, T1.7, T5.3 |
+| 12 Navigation, 13 Components, 14 Iconography | T1.8 to T1.10, T5.2 |
+| 15 Screens | Phases 5 to 7 |
+| 16 Copy rules | T1.4, validator copy rules (T2.8), T11.3 |
+| 17 Accessibility and performance | T11.1, T11.2 |
+| 18 Personas and UI | T3.14, T1.7 (motion personality, optional) |
+| 19 Expo implementation notes | Sections 4, 6, 16 of this file |
+| 20 to 22 Anti-patterns, checklist, taste decisions | Design lint; T11.4; decisions D-020 to D-027 |
+
+---
+
+## 21. Decisions log
+
+Format: ID, decision, reason. Add new rows as you decide things. Defaults below were chosen so you never have to stop and ask.
+
+| ID | Decision | Reason |
+|---|---|---|
+| D-001 | AI is bring-your-own-key: the user enters base URL, model and API key in settings. No backend. Key in secure store | The user wants no server. An OpenAI-compatible endpoint works with any provider |
+| D-002 | Android package id `com.thesystem.app` and name "The System" are placeholders | Real name and id to be set by the human before any public release. Changing the id later means a new app |
+| D-003 | Day boundary 04:00 local, configurable | Late-night play belongs to the previous day |
+| D-004 | Embedding model bundled in the APK | Offline-first; avoids a first-run download |
+| D-005 | Own Kotlin module instead of community usage-stats packages | Low adoption of the packages; we need a watcher service and overlay anyway |
+| D-006 | Continuous Native Generation: `android/` not committed | Config plugins and local modules keep native changes reproducible |
+| D-007 | zustand for state, zod for schemas, `fetch` for AI calls | Small, sufficient, fewer dependencies |
+| D-008 | Distribution is sideloaded APK first; Play Store compliance (foreground service declarations, usage access declaration, battery exemption) deferred | Matches the GitHub Actions build plan |
+| D-009 | Plan reveal: generate right after Complete Day, reveal at morning time (setting for immediate). Optional free-text note in the close window. Loot uses fixed reward types with AI flavor. Collectibles earned by a mix of deterministic achievements and Gate drops, final set entries guaranteed. Needs map hidden by default, occasionally surfaced as an insight | Leans stated in plan.md section 22 |
+| D-010 | Min Android API 26 | Health Connect requirement |
+| D-011 | Portrait only | Design assumes a vertical space |
+| D-012 | The mock planner exists so the whole app can be built and tested with no API key | Development speed and test determinism |
+| D-013 | Hard and No Mercy penalties cut `xp_into_level` and gold; level drops only under No Mercy, at most once per week | Keeps penalties real but recoverable (plan.md section 8) |
+| D-014 | Overrides (sick, travel, exams) suspend missed-day penalties | Explicit exception to protect against punishing genuine absence |
+| D-015 | The watcher polls once a minute and mirrors budgets natively | Reasonable battery cost and correct behavior with JS dead |
+| D-016 | The banned-pattern list and the intensity and effort caps live in code, not only in the prompt | plan.md section 8 safety floor |
+| D-020 | Fonts: Bricolage Grotesque (display) and Figtree (text) | design.md taste decision 1 |
+| D-021 | Accent: ember amber `#F5A524` | design.md taste decision 2 |
+| D-022 | Rank shown by the Core's form | design.md taste decision 3 |
+| D-023 | Dock with four destinations: Space, Today, Vault, You | design.md taste decision 4 |
+| D-024 | Dark only | design.md taste decision 5 |
+| D-025 | Sound off by default, haptics on | design.md taste decision 6 |
+| D-026 | Floors listed top to bottom, boss last and largest | design.md taste decision 7 |
+| D-027 | Lowercase "xp" | design.md taste decision 8 |
+
+*(Append new decisions below. Never delete rows.)*
+
+---
+
+## 22. Open questions and blockers
+
+Don't stop work for these. Make the default choice, log it above, and continue. They need a human eventually.
+
+| # | Item | Default used meanwhile | Needs |
+|---|---|---|---|
+| Q1 | Final app name, package id and icon art | Placeholders (D-002) | Owner decision |
+| Q2 | Which AI provider and model for live runs | Mock planner (D-012) until configured | Owner supplies API key at runtime |
+| Q3 | Creating the release keystore and adding the four GitHub secrets | Debug-signed APK builds | Owner follows `docs/RELEASING.md` |
+| Q4 | Final tuning of penalty percentages, caps, odds and budgets | Proposed defaults in `constants.ts` | Playtesting |
+| Q5 | Whether to publish on Google Play | Sideload only (D-008) | Owner decision |
+
+---
+
+## 23. Status board and session log
+
+### 23.1 Phase status
+| Phase | Scope | Status | Last updated |
+|---|---|---|---|
+| 0 | Bootstrap and infrastructure | not started | |
+| 1 | Theme and design system | not started | |
+| 2 | Domain and engine | not started | |
+| 3 | Data and memory | not started | |
+| 4 | AI layer | not started | |
+| 5 | Core loop screens (M1) | not started | |
+| 6 | Awakening, questions, settings | not started | |
+| 7 | Rewards screens (M2) | not started | |
+| 8 | Native and integrations (M3) | not started | |
+| 9 | Embeddings | not started | |
+| 10 | Notifications and background | not started | |
+| 11 | Hardening and release (M4) | not started | |
+
+### 23.2 Session log (append, newest first)
+```
+Date:
+Worked on (task ids):
+Done:
+Decisions made (ids):
+Problems / blockers:
+Next:
+```
+
+### 23.3 Design checklist results (T11.4) and audit notes (T11.7)
+*(Record per screen: pass or fail and fixes.)*
+
+---
+
+## 24. Command cheat sheet
+
+```
+npm run verify                      typecheck + lint + design check + tests
+npx expo-doctor                     project health
+npx expo install <pkg>              install an SDK-compatible version
+npx expo prebuild -p android --clean   regenerate android/
+npx expo run:android                build and run a development build
+npx expo start --dev-client         start Metro for the dev build
+npx expo run:android --variant release   test a release build locally
+cd android && ./gradlew :app:assembleRelease   build the release APK (after prebuild)
+adb install -r path/to/app-release.apk
+adb logcat | grep -i <tag>          native logs
+npx tsx scripts/simulate-days.ts    run the day simulation harness
+```
+
+---
+
+## 25. Definition of done (global)
+
+A task is done only when all of these hold:
+1. It meets its **Done when** line and every relevant sentence in plan.md and design.md.
+2. Logic has unit tests, and `npm run verify` passes.
+3. It runs on a device or emulator without errors or warnings that matter.
+4. UI work passes the 12-point design checklist (design.md section 21) and the design lint.
+5. All states are handled (loading, empty, error, offline, reduced motion, 130% font scale).
+6. No hardcoded design values, no placeholder content, no secrets or raw app data leaking.
+7. This file is updated: task ticked, file map current, decisions logged, status board updated.
+8. The work is committed with a clear message and the repo builds.
+
+*End of agent.md. If something here conflicts with `/docs/plan.md` or `/docs/design.md`, those win.*
