@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { VALID_PLAN } from './fixtures';
 import { parsePlan, planJsonSchema } from './schema';
 

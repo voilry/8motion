@@ -65,6 +65,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check:design": "tsx scripts/check-design.ts",
+    "simulate": "tsx scripts/simulate-days.ts",
     "build:memory-seed": "node scripts/build-memory-seed.mjs",
     "check:memory-seed": "node scripts/build-memory-seed.mjs --check",
     "test": "TZ=America/New_York jest --passWithNoTests",

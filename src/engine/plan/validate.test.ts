@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { validatePlan } from './validate';
 import { VALID_PLAN } from './fixtures';
 import type { Plan } from '../types';

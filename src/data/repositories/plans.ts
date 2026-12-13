@@ -132,6 +132,14 @@ export class PlansRepo {
     });
   }
 
+  /** Most recent plan regardless of status/date (for fallback generation). */
+  latest(): { id: string; planJson: string } | undefined {
+    const row = this.db.first<{ id: string; plan_json: string }>(
+      'SELECT id, plan_json FROM plans ORDER BY created_at DESC LIMIT 1',
+    );
+    return row ? { id: row.id, planJson: row.plan_json } : undefined;
+  }
+
   setStatus(planId: string, status: PlanStatus): void {
     this.db.run('UPDATE plans SET status = ? WHERE id = ?', [status, planId]);
   }

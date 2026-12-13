@@ -315,6 +315,23 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ai/memory/decisions.ts` | Rolling ops/decisions.log (last 30) | done (T3.11) |
 | `src/ai/memory/archive.ts` | `quests/archive/YYYY-MM-DD.json` day digests | done (T3.11) |
 | `src/state/*Store.ts`, `src/state/hydrate.ts` | zustand stores (progress, wallet, day, plan, settings) + `hydrateFromDatabase` boot path | done (T3.13) |
+| `src/ai/provider/types.ts`, `src/ai/provider/client.ts` | OpenAI-compatible client: timeouts, retry w/ jitter, JSON-schema mode, tool calling, typed errors, `testConnection` | done (T4.1) |
+| `src/ai/prompts/frozen.ts` | Frozen prefix (hash-pinned in test), persona/mode blocks, `stablePrefix()` | done (T4.2) |
+| `src/ai/prompts/snapshot.ts` | Typed state snapshot builder (level, streak, mode, wallet, budgets, calibration) | done (T4.2) |
+| `src/ai/prompts/user.ts` | Variable user message (task, MAP, snapshot, digest, snippets) with a hard length cap | done (T4.2) |
+| `src/ai/digest.ts` | Day digest builder; usage/health only when opted in; category allowlist — raw package names impossible by construction | done (T4.3) |
+| `src/ai/agent/loop.ts` | Tool-calling loop: 12-step cap, tool errors fed back, terminal-tool validation, step/token accounting | done (T4.4) |
+| `src/ai/runLock.ts` | Cross-process AI run lock via `ai_runs` (stale-run reclamation at 30 min) | done (T4.10) |
+| `src/ai/nightly.ts` | Nightly orchestrator: lock → prompt → agent → validate → persist (fallback on failure), reveal mode, ai_runs bookkeeping | done (T4.5) |
+| `src/ai/awakening.ts` | Awakening orchestrator: validated payload (profile, needs map, 3 stats, codex set, first plan), fallback path | done (T4.6) |
+| `src/ai/weekly.ts` | Weekly review: patterns compaction (budget-enforced), needs-map retune, ≤1 stat/week, evidence-verified titles | done (T4.7) |
+| `src/ai/amend.ts` | Mid-day amendment: cheap-model ops (shrink/swap/drop/rescope) bounded by code, budget of 2 wakes/day | done (T4.8, T2.15) |
+| `src/engine/amend.ts` | Amendment op schema + hard bounds (3 ops, boss undroppable, effort/intensity only shrink, swap safety scan) | done (T4.8) |
+| `src/ai/needsMap.ts` | Shared needs-map schema, weight validation, markdown rendering | done (T4.6/4.7) |
+| `src/ai/mock/mockPlanner.ts` | Deterministic seeded mock planner; 1000-seed property test passes validator | done (T4.9) |
+| `src/ai/mock/mockProvider.ts` | ChatClient that plays the provider for the whole app offline | done (T4.9) |
+| `src/ai/mock/fakeProvider.ts` | Scripted fake provider for tests (shared) | done (T4.9) |
+| `scripts/simulate-days.ts` | Headless 14-day simulation: nightly runs, scripted outcomes, a gap, metrics report | done (T4.11) |
 | `assets/icon.png` | Adaptive/launcher icon: bone Core on space | done (T0.1) |
 | `assets/android-icon-foreground.png` | Adaptive icon foreground (Core, safe zone) | done (T0.1) |
 | `assets/android-icon-background.png` | Adaptive icon background (space) | done (T0.1) |
@@ -1005,17 +1022,17 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 4: AI layer
 
-- [ ] **T4.1 Provider client:** OpenAI-compatible `chat/completions` with `fetch`, timeouts, retries, JSON-schema output when supported, tool calling when supported, typed errors. **Done when:** tested against the scripted fake provider and a connection-test function.
-- [ ] **T4.2 Prompt builders:** frozen base prefix (byte-stable, hashed in a test), persona block, mode block, variable user message assembly (MAP, snapshot, digest, retrieved snippets, task). **Done when:** a test proves the prefix hash never changes across runs and variable data never enters it.
-- [ ] **T4.3 Digest builder** (12.6) with the usage and health parts optional. **Done when:** golden tests; no raw package names possible by construction.
-- [ ] **T4.4 Agent loop:** tool dispatch, max 12 steps, error returns the model can act on, terminal `submit_plan`. **Done when:** tests cover tool errors, step limit and early termination.
-- [ ] **T4.5 Nightly orchestrator:** digest, tags, retrieval hook, loop, validate with structured-error retry (2), compile, memory patches, handoff note, reveal scheduling, fallback on failure with the notice text. **Done when:** integration tests for success, invalid-then-valid, always-invalid then fallback, network failure.
-- [ ] **T4.6 Awakening orchestrator** (12.4). **Done when:** produces profile, goals, 3 stats, needs map, first set theme and a valid first plan on the mock and with a scripted provider.
-- [ ] **T4.7 Weekly review orchestrator** (compaction, needs map update, proposals validated by code). **Done when:** tested including budget compaction.
-- [ ] **T4.8 Mid-day amend orchestrator** with the cheap model and `amend_plan` limited ops, budgeted. **Done when:** cannot exceed bounds; tested.
-- [ ] **T4.9 Mock planner and scripted fake provider** (12.7). **Done when:** property test over 1,000 seeds passes; the whole app can run on `mock`.
-- [ ] **T4.10 Run lock and `ai_runs` logging** with token accounting. **Done when:** two simultaneous nightly runs cannot occur.
-- [ ] **T4.11 Simulation script** `scripts/simulate-days.ts`: runs N days with scripted outcomes (including partial days, dodges, a gap) through mock or live provider and prints quality metrics (repetition rate, completion band, variety, safety rejections). This is the "hand-simulated prototype" from plan.md section 23, automated. **Done when:** it runs headless and outputs a readable report.
+- [x] **T4.1 Provider client:** OpenAI-compatible `chat/completions` with `fetch`, timeouts, retries, JSON-schema output when supported, tool calling when supported, typed errors. **Done when:** tested against the scripted fake provider and a connection-test function.
+- [x] **T4.2 Prompt builders:** frozen base prefix (byte-stable, hashed in a test), persona block, mode block, variable user message assembly (MAP, snapshot, digest, retrieved snippets, task). **Done when:** a test proves the prefix hash never changes across runs and variable data never enters it.
+- [x] **T4.3 Digest builder** (12.6) with the usage and health parts optional. **Done when:** golden tests; no raw package names possible by construction.
+- [x] **T4.4 Agent loop:** tool dispatch, max 12 steps, error returns the model can act on, terminal `submit_plan`. **Done when:** tests cover tool errors, step limit and early termination.
+- [x] **T4.5 Nightly orchestrator:** digest, tags, retrieval hook, loop, validate with structured-error retry (2), compile, memory patches, handoff note, reveal scheduling, fallback on failure with the notice text. **Done when:** integration tests for success, invalid-then-valid, always-invalid then fallback, network failure.
+- [x] **T4.6 Awakening orchestrator** (12.4). **Done when:** produces profile, goals, 3 stats, needs map, first set theme and a valid first plan on the mock and with a scripted provider.
+- [x] **T4.7 Weekly review orchestrator** (compaction, needs map update, proposals validated by code). **Done when:** tested including budget compaction.
+- [x] **T4.8 Mid-day amend orchestrator** with the cheap model and `amend_plan` limited ops, budgeted. **Done when:** cannot exceed bounds; tested.
+- [x] **T4.9 Mock planner and scripted fake provider** (12.7). **Done when:** property test over 1,000 seeds passes; the whole app can run on `mock`.
+- [x] **T4.10 Run lock and `ai_runs` logging** with token accounting. **Done when:** two simultaneous nightly runs cannot occur.
+- [x] **T4.11 Simulation script** `scripts/simulate-days.ts`: runs N days with scripted outcomes (including partial days, dodges, a gap) through mock or live provider and prints quality metrics (repetition rate, completion band, variety, safety rejections). This is the "hand-simulated prototype" from plan.md section 23, automated. **Done when:** it runs headless and outputs a readable report.
 
 ---
 
@@ -1217,6 +1234,10 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-043 | MAP.md headers: first-line `<!-- description: … -->`; JSON archives carry a first-key `_description` instead (no comments in JSON). Generator rejects missing headers | Keeps the map truthful; JSON can't carry comments |
 | D-044 | Design-lint string rules (caps/emoji) scoped to UI surfaces (src/ui, src/features, src/theme, app/); engine/data/services excepted | They hold legitimate all-caps constants (SQL, regex flags, redaction markers) that are not UI copy |
 | D-045 | Logger = in-memory redacted ring (200 entries, lost on restart); secrets are redacted before entering the buffer; plural "tokens" kept visible (usage accounting, not a credential); nothing the logger sees ever touches disk | Diagnostics without a secrets-at-rest story we don't need; redact-before-store beats redact-on-export |
+| D-046 | Frozen prefix is a generated constant (`FROZEN_BASE`) with its sha256 pinned by a test; persona/mode are appended as separate static blocks; user data only ever enters via the user message | Prompt-cache stability is a cost and correctness property; variable data leaking into the prefix would silently destroy cache hits |
+| D-047 | Mock provider speaks task protocol, not fixtures: it parses the user message and answers with the right terminal tool call; property test proves 1000 seeded plans all pass the validator; app is fully playable on `mock` | One code path for mock and live; no fixture drift; goal 12.7 |
+| D-048 | The nightly/awakening/weekly/amend runs serialize through an `ai_runs`-backed lock with 30-min stale reclamation; tokens logged per run | Two concurrent planners would double-write memory and plans; a crashed run must not wedge the lock forever |
+| D-049 | In-day amendments are ops on the live plan (shrink/swap/drop/rescope) bounded by code: ≤3 ops, boss undroppable, effort/intensity only shrink, swap text scanned by the safety floor; applied to both quests table and plan_json; quest state truth stays in the quests table | The model must be able to react to reality without being able to break the plan or the economy |
 
 *(Append new decisions below. Never delete rows.)*
 
@@ -1246,7 +1267,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 1 | Theme and design system | code complete (T1.1–T1.14; T1.10 tail = T5.2 tab wiring; on-device visual QA pending — no device on host) | 2026-12-12 |
 | 2 | Domain and engine | done — 279 tests green; on-device n/a (pure TS) | 2026-12-13 |
 | 3 | Data and memory | done — 369 tests green (memory tree seeded/verified, repos + atomic transactions, zustand boot hydration); on-device boot check pending | 2026-12-13 |
-| 4 | AI layer | not started | |
+| 4 | AI layer | done — 433 tests green; mock planner property-tested (1000 seeds); 14-day headless simulation passes; on-device/live-provider runs pending | 2026-12-13 |
 | 5 | Core loop screens (M1) | not started | |
 | 6 | Awakening, questions, settings | not started | |
 | 7 | Rewards screens (M2) | not started | |
@@ -1256,6 +1277,33 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-13 (even later)
+Worked on (task ids): T4.1-T4.11 (Phase 4 complete)
+Done: OpenAI-compatible provider client (timeout/retry/jitter/
+  JSON-schema mode, typed errors, key never logged); prompt builders with a
+  byte-stable frozen prefix (sha256-pinned in test) + persona/mode blocks +
+  variable user message; digest builder with opt-in usage/health sections and
+  a category allowlist (raw package names impossible by construction);
+  tool-calling agent loop (12-step cap, tool errors fed back, terminal-tool
+  validation); nightly orchestrator (lock, prompt, validate+retry, fallback);
+  awakening orchestrator (payload: profile/needs map/3 stats/codex set/first
+  plan); weekly review (patterns compaction under budget, needs-map retune,
+  ≤1 stat per week, evidence-verified titles); mid-day amend
+  (shrink/swap/drop/rescope bounded by code, 2 wakes/day); mock planner +
+  mock/fake providers (1000-seed property test, app runs headless); run lock
+  + ai_runs token accounting; scripts/simulate-days.ts (14-day headless run:
+  74% avg completion, 0 validation/safety issues, ledger reconciles).
+Decisions made (ids): D-046..D-049
+Problems / blockers:
+  - check-design string rules (caps/emoji) scoped to UI surfaces (D-044).
+  - Live-provider paths are untested against a real API (no key on host);
+    the scripted fake + mock provider cover the contract. On-device
+    verification still pending for all phases (Q6).
+  - T4.5 "reveal scheduling" is implemented as far as reading reveal_mode
+    and returning it in NightlyResult; acting on it is Phase 5/6 wiring.
+Next: Phase 5 (core loop screens, M1) — first on device once T0.7 lands,
+  or user runs the APK and reports back.
 ```
 Date: 2026-12-13 (later)
 Worked on (task ids): T3.1-T3.14 (Phase 3 complete)
