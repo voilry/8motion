@@ -60,6 +60,9 @@ export interface PenaltyResult {
 }
 
 export function applyMissedDays(input: PenaltyInput): PenaltyResult {
+  // Shields absorb whole days — including the streak break — before any cut.
+  const shieldsUsed = input.overrideActive ? 0 : Math.min(input.shields, input.missedDays);
+  const penalisedDays = Math.max(0, input.missedDays - shieldsUsed);
   const base: PenaltyResult = {
     penalisedDays: 0,
     shieldsUsed: 0,
@@ -72,14 +75,11 @@ export function applyMissedDays(input: PenaltyInput): PenaltyResult {
     gold: input.gold,
     rankDropped: false,
     weeklyAppliedRatio: input.weeklyAppliedRatio,
-    streakForfeited: !input.overrideActive,
+    streakForfeited: !input.overrideActive && penalisedDays > 0,
     skipped: input.overrideActive ? 'override' : null,
   };
   if (input.overrideActive || input.missedDays <= 0) return base;
 
-  // 1) Shields absorb whole days first.
-  const shieldsUsed = Math.min(input.shields, input.missedDays);
-  const penalisedDays = input.missedDays - shieldsUsed;
   base.shieldsUsed = shieldsUsed;
   base.shieldsLeft = input.shields - shieldsUsed;
   base.penalisedDays = penalisedDays;

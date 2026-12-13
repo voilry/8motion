@@ -38,9 +38,10 @@ describe('mock planner property test', () => {
     }
   });
 
-  it('is deterministic for the same seed', () => {
-    const a = generateMockPlan({ forDates: ['2027-02-01'], mode: 'hard', persona: 'cute', seed: 'det' });
-    const b = generateMockPlan({ forDates: ['2027-02-01'], mode: 'hard', persona: 'cute', seed: 'det' });
+  it('is deterministic for the same seed and clock', () => {
+    const now = 1_800_000_000_000;
+    const a = generateMockPlan({ forDates: ['2027-02-01'], mode: 'hard', persona: 'cute', seed: 'det', now });
+    const b = generateMockPlan({ forDates: ['2027-02-01'], mode: 'hard', persona: 'cute', seed: 'det', now });
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });

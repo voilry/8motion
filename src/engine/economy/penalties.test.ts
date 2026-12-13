@@ -108,6 +108,13 @@ describe('applyMissedDays — shields and overrides', () => {
     expect(r.xpLost).toBe(1000); // 2 days: 20% of 5000
   });
 
+  it('a fully shielded gap keeps the streak; a partial gap breaks it', () => {
+    const full = applyMissedDays({ ...base, missedDays: 2, shields: 2 });
+    expect(full.streakForfeited).toBe(false);
+    const partial = applyMissedDays({ ...base, missedDays: 3, shields: 2 });
+    expect(partial.streakForfeited).toBe(true);
+  });
+
   it('an active override suspends everything and consumes no shield', () => {
     const r = applyMissedDays({ ...base, mode: 'no_mercy', missedDays: 5, shields: 2, overrideActive: true });
     expect(r).toMatchObject({
