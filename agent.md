@@ -85,6 +85,11 @@ Where plan.md marks something *(proposed)* or lists it as an open decision, use 
 ### 2.5 Commits
 Small commits with conventional messages (`feat:`, `fix:`, `chore:`, `test:`, `docs:`). One task is one or a few commits. Never commit secrets, keystores, `android/`, or `node_modules`.
 
+Git attribution is mandatory:
+- Never set, export, or override `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, or `GIT_COMMITTER_EMAIL`; do not use `--author` or command-level `user.name`/`user.email` overrides.
+- Never add `Co-Authored-By:` trailers, including trailers naming Claude, OpenCode, or another AI/tool.
+- Always use the user's configured global `git config` identity, with no repository-local identity override. Verify it with `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` before committing; if it is missing or wrong, stop and ask the user.
+
 ### 2.6 Things you must not do
 - Don't add iOS or web code paths, and don't add `Platform.OS` branches (Android only).
 - Don't use Expo Go, EAS, or any hosted build service.
@@ -161,6 +166,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 
 ```
 /
+├─ AGENTS.md                       mandatory Git attribution rules for AI agents
 ├─ agent.md                         this file
 ├─ docs/
 │  ├─ plan.md                       the concept (source of truth)
@@ -231,6 +237,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 
 | Path | Purpose | Status |
 |---|---|---|
+| `AGENTS.md` | Mandatory Git identity and attribution rules for AI agents | done |
 | `agent.md` | This file | done |
 | `docs/plan.md` | Concept doc (renamed from `Plan.md`) | provided |
 | `docs/design.md` | Design guide (renamed from `Design.md`) | provided |
