@@ -73,11 +73,18 @@ export class DaysRepo {
     );
   }
 
+  /** Attach or replace the debrief for an already-closed day. */
+  saveDebrief(localDate: string, debriefJson: string): void {
+    this.db.run('UPDATE days SET debrief_json = ? WHERE local_date = ?', [debriefJson, localDate]);
+  }
+
   /** Record days that passed with no open at all. Creates stub rows. */
   markMissed(localDates: string[]): void {
     for (const d of localDates) {
       this.ensure(d, undefined, 'missed');
-      this.db.run(`UPDATE days SET state = 'missed' WHERE local_date = ? AND state = 'planned'`, [d]);
+      this.db.run(`UPDATE days SET state = 'missed' WHERE local_date = ? AND state = 'planned'`, [
+        d,
+      ]);
     }
   }
 

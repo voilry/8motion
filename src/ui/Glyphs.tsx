@@ -38,10 +38,7 @@ export function TodayGlyph({ size = DEFAULT_SIZE, color = 'currentColor', ...res
   // A doorway: straight sides, semicircle top, flat base — a dungeon door.
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" {...a11y}>
-      <Path
-        d="M5 20 V11 a7 7 0 0 1 14 0 V20 Z"
-        fill={color}
-      />
+      <Path d="M5 20 V11 a7 7 0 0 1 14 0 V20 Z" fill={color} />
     </Svg>
   );
 }
@@ -51,10 +48,7 @@ export function VaultGlyph({ size = DEFAULT_SIZE, color = 'currentColor', ...res
   // A pebble: soft squircle, slightly wider than tall.
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" {...a11y}>
-      <Path
-        d="M12 4c4.6 0 8 2.8 8 8 0 5.2-3.4 8-8 8s-8-2.8-8-8c0-5.2 3.4-8 8-8Z"
-        fill={color}
-      />
+      <Path d="M12 4c4.6 0 8 2.8 8 8 0 5.2-3.4 8-8 8s-8-2.8-8-8c0-5.2 3.4-8 8-8Z" fill={color} />
     </Svg>
   );
 }
@@ -64,7 +58,10 @@ export function YouGlyph({ size = DEFAULT_SIZE, color = 'currentColor', ...rest 
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" {...a11y}>
       <Circle cx={12} cy={7.2} r={3.6} fill={color} />
-      <Path d="M5.5 20c0-3.9 2.9-6.4 6.5-6.4s6.5 2.5 6.5 6.4a1.6 1.6 0 0 1-1.6 1.6H7.1A1.6 1.6 0 0 1 5.5 20Z" fill={color} />
+      <Path
+        d="M5.5 20c0-3.9 2.9-6.4 6.5-6.4s6.5 2.5 6.5 6.4a1.6 1.6 0 0 1-1.6 1.6H7.1A1.6 1.6 0 0 1 5.5 20Z"
+        fill={color}
+      />
     </Svg>
   );
 }
@@ -108,6 +105,17 @@ export function KeyGlyph({ size = DEFAULT_SIZE, color = 'currentColor', ...rest 
         <Rect x={15.2} y={13} width={2.2} height={3.4} rx={0.9} fill={color} />
         <Rect x={18.6} y={13} width={2.2} height={3.4} rx={0.9} fill={color} />
       </G>
+    </Svg>
+  );
+}
+
+export function ShardGlyph({ size = DEFAULT_SIZE, color = 'currentColor', ...rest }: GlyphProps) {
+  const a11y = useGlyphProps(rest);
+  // A single faceted shard — a tall diamond with an off-center split.
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...a11y}>
+      <Path d="M12 2l5.2 8.2L12 22 6.8 10.2 12 2Z" fill={color} />
+      <Path d="M12 2l2.4 8.2L12 22 9.6 10.2 12 2Z" fill={color} opacity={0.55} />
     </Svg>
   );
 }

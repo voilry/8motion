@@ -27,6 +27,18 @@ describe('reconcileOnOpen', () => {
     expect(second.todayCreated).toBe(false);
   });
 
+  it('returns an unclosed previous day without inventing a missed-day penalty', () => {
+    const db = freshTestDb();
+    reconcileOnOpen(db, at('2026-12-10'));
+
+    const result = reconcileOnOpen(db, at('2026-12-11'));
+    expect(result.newlyMissed).toEqual([]);
+    expect(result.penalty).toBeNull();
+    expect(result.pendingCloseDate).toBe('2026-12-10');
+    expect(new DaysRepo(db).getByDate('2026-12-10')?.state).toBe('active');
+    expect(new DaysRepo(db).getByDate('2026-12-11')?.state).toBe('active');
+  });
+
   it('penalizes a 3-day gap once, at hard-mode rates', () => {
     const db = freshTestDb();
     new ProgressRepo(db).patch({

@@ -23,15 +23,31 @@ import { rankForLevel } from '../engine/economy/progression';
 import { appDayOf, addLocalDays, compareLocalDate, DEFAULT_BOUNDARY_HOUR } from '../engine/clock';
 import { logger } from './logger';
 
+export interface PenaltySummary {
+  xpLost: number;
+  goldLost: number;
+  days: number;
+  shieldsUsed: number;
+  streakForfeited: boolean;
+  rankDropped: boolean;
+}
+
 export interface ReconcileResult {
   today: string;
   /** Days this call transitioned to missed (and penalized). */
   newlyMissed: string[];
   /** True when any penalty was applied (surfaces the return flow). */
   penaltyApplied: boolean;
+  /** The amounts that were actually cut, for the Return screen. */
+  penalty: PenaltySummary | null;
   planIdForToday: string | null;
   /** True when today had no day row and one was created. */
   todayCreated: boolean;
+  /**
+   * A previously opened day that is still 'active' — the user never closed it.
+   * It is never auto-closed; the Return flow routes it to Complete Day.
+   */
+  pendingCloseDate: string | null;
 }
 
 const CLOSED_STATES = new Set(['closed', 'auto_closed', 'missed']);
@@ -67,6 +83,7 @@ export function reconcileOnOpen(
 
   let newlyMissed: string[] = [];
   let penaltyApplied = false;
+  let penalty: PenaltySummary | null = null;
   if (gapDates.length > 0) {
     const gold = new LedgerRepo(db).balance('gold');
     const result = applyMissedDays({
@@ -98,7 +115,16 @@ export function reconcileOnOpen(
       },
     });
     newlyMissed = gapDates;
-    penaltyApplied = !overrideActive && (result.xpLost > 0 || result.goldLost > 0 || result.penalisedDays > 0);
+    penaltyApplied =
+      !overrideActive && (result.xpLost > 0 || result.goldLost > 0 || result.penalisedDays > 0);
+    penalty = {
+      xpLost: result.xpLost,
+      goldLost: result.goldLost,
+      days: result.penalisedDays,
+      shieldsUsed: result.shieldsUsed,
+      streakForfeited: result.streakForfeited,
+      rankDropped: result.rankDropped,
+    };
     logger.warn('lifecycle', 'missed days reconciled', {
       days: gapDates.length,
       xpLost: result.xpLost,
@@ -106,6 +132,12 @@ export function reconcileOnOpen(
       override: overrideActive,
     });
   }
+
+  // --- 1b. A previously opened day that was never closed ----------------
+  const pending = db.first<{ local_date: string }>(
+    `SELECT local_date FROM days WHERE state = 'active' AND local_date < ? ORDER BY local_date DESC LIMIT 1`,
+    [today],
+  );
 
   // --- 2. Today's row + activation ---------------------------------------
   const existing = days.getByDate(today);
@@ -125,7 +157,9 @@ export function reconcileOnOpen(
     today,
     newlyMissed,
     penaltyApplied,
+    penalty,
     planIdForToday: plan?.id ?? null,
     todayCreated: !hadRow,
+    pendingCloseDate: pending?.local_date ?? null,
   };
 }

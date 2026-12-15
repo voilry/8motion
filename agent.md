@@ -243,8 +243,16 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `docs/design.md` | Design guide (renamed from `Design.md`) | provided |
 | `docs/RELEASING.md` | Keystore, secrets, release verification guide | done (T0.10) |
 | `app.config.ts` | Dynamic Expo config (android-only, minSdk 26, cleartext off, arm v7+v8a, R8, versionCode from env) | done (T0.5) |
-| `app/_layout.tsx` | Root layout (stack, dark status bar) | done (T0.1) |
-| `app/index.tsx` | Placeholder Space screen (dark + bone Core dot) until Phase 5 | done (T0.1) |
+| `app/_layout.tsx` | Root layout: boot sequence, splash, notification handler, sealed Notice queue, boot-aware routing, error screen | done (T5.1) |
+| `app/(tabs)/_layout.tsx` | Four tabs behind the custom Dock (`navigateToTab`) | done (T5.2) |
+| `app/(tabs)/index.tsx` | Space: Core, System line, one primary action, swipe-up to Today | done (T5.3) |
+| `app/(tabs)/today.tsx` | Today: dungeon floors from live quest state, close-day entry | done (T5.4) |
+| `app/(tabs)/vault.tsx` | Vault: real wallet balances (Codex/Gates/Market land in Phase 7) | done (T5.2) |
+| `app/(tabs)/you.tsx` | You: Core, level/rank/streak/mode/persona (stats/titles land in Phase 7) | done (T5.2) |
+| `app/quest/[questId].tsx` | Full-screen quest: timestamp timer, Core fill, chips, two-minute version, stored reply | done (T5.5) |
+| `app/complete-day.tsx` | Complete Day ceremony, debrief, post-close planning + reveal routing | done (T5.8) |
+| `app/return.tsx` | Return after missed days, leads into Complete Day | done (T5.9) |
+| `app/plan-reveal.tsx` | Plan reveal, immediate and morning modes | done (T5.10) |
 | `src/theme/*.ts` | Full design tokens: colors, typography, radii, spacing, springs, shadows, index | done (T1.1, T1.2) |
 | `src/theme/__tests__/theme.test.ts` | Token snapshot guard + spring damping assertions | done (T1.2) |
 | `src/ui/fonts.ts` | Bundled font loading + splash hold/fallback | done (T1.3) |
@@ -265,8 +273,12 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ui/Sheet.tsx` | Bottom sheet, drag-to-dismiss | done (T1.8) |
 | `src/ui/usePressScale.ts` | Shared press-scale hook (0.96, spatial-fast) | done (T1.8) |
 | `src/ui/haptics.ts` | Haptics map wrapper honoring the setting | done (T1.12) |
-| `src/ui/Glyphs.tsx` | Custom identity glyphs (Space/Today/Vault/You/xp/gold/key) | done (T1.9) |
-| `src/ui/Dock.tsx` | Floating tab bar pill; Tabs wiring deferred to T5.2 | done (T1.10, partial) |
+| `src/ui/Glyphs.tsx` | Custom identity glyphs (Space/Today/Vault/You/xp/gold/key/shard) | done (T1.9, Phase 5) |
+| `src/ui/Dock.tsx` | Floating four-destination tab pill, idle fade, SDK 58 `navigateToTab` wiring | done (T1.10, T5.2) |
+| `src/ui/FloorRow.tsx` | Dungeon floor/boss shapes driven by floor state | done (T5.4) |
+| `src/ui/useNow.ts` | Shared interval clock hook for live countdowns | done (T5.4, T5.5) |
+| `src/ui/useDayBoard.ts` | Focus-reloaded board, expiry/sealed evaluation, opened-day count | done (T5.3, T5.4) |
+| `src/ui/usePlanToday.ts` | Shared plan-today action and planning state | done (T5.3, T5.4) |
 | `src/ui/Moment.tsx` | Three-beat ceremony overlay, tap-to-skip, reduced-motion path | done (T1.11) |
 | `src/ui/__tests__/components.test.tsx` | RNTL smoke tests (Button/Chip/Switch/Numeral/Text) | done (T1.8) |
 | `app/dev-gallery.tsx` | __DEV__-only QA gallery (all components, Core, glyphs, Moment) | done (T1.13) |
@@ -309,6 +321,15 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/data/testUtils.ts` | `freshTestDb()` in-memory migrated DB for tests | done (T3.3) |
 | `src/services/secureStore.ts` | Secure-store interface + expo impl + memory impl + `ApiKeyStore` (only key slot) | done (T3.6) |
 | `src/services/memoryFs.ts` | expo-file-system adapter for the memory tree | done (T3.7) |
+| `src/services/dayLifecycle.ts` | Boot reconcile: missed-day detection + penalties, today's activation, pending close date | done (T5.11) |
+| `src/services/gamePlan.ts` | Day board view-model (plan × quests), floor states, deadlines via the engine | done (T5.4, T5.5) |
+| `src/services/questActions.ts` | Start/complete/expiry sweep; stores the reply line; fires sealed evaluation; no ledger writes | done (T5.6) |
+| `src/services/closeDay.ts` | The single payout path: engine closeDay + atomic transaction, idempotent, sealed-aware tally | done (T5.8) |
+| `src/services/sealedEvents.ts` | Sealed-event evaluation + `subscribeSealedEvents` pub/sub for reveal announcements | done (T5.7) |
+| `src/services/planning.ts` | `ensureTodayPlan` / `generatePlan` (never replans a date that already has one) | done (T5.3, T5.8) |
+| `src/services/provider.ts` | Configured provider: mock by default, live via ApiKeyStore with mock fallback | done (T4.1, Phase 5) |
+| `src/services/dayStats.ts` | `openedDayCount` read-model for the Day-N caption | done (T5.3) |
+| `src/services/gamePlan.test.ts`, `closeDay.test.ts`, `sealedEvents.test.ts`, `planning.test.ts` | Board/floor/timer, payout idempotency, active-day/random reveal, post-close date suites (17 tests) | done (Phase 5) |
 | `src/services/logger.ts` | In-memory ring buffer, redaction before store/export, no disk | done (T3.12) |
 | `src/ai/memory/fs.ts` | `MemoryFs` interface, traversal-safe paths, in-memory impl | done (T3.7) |
 | `src/ai/memory/sha256.ts` | Dependency-free SHA-256 (seed integrity, node + device) | done (T3.7) |
@@ -974,7 +995,7 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 - [x] **T1.7 Core states** per design.md section 10: idle, quest running with liquid fill, boss, day-ready arch, interrupt expansion, resting, planning pulse. **Done when:** every state renders and transitions with springs; accessibility label reflects state. — Code-complete: all 7 states render with per-state glow/breath/pulse; a11y labels per state; springs from tokens. Spring/motion verification on device pending.
 - [x] **T1.8 Components:** `Button` (primary, system, secondary, quiet), `Chip`, `ShapeCard` and focal card, `Input` (filled, no border, ember caret), `Switch` and segmented pills, `Numeral`, `Notice`, `Sheet`. All states (pressed scale 0.96 with `spatial-fast`, disabled 40%). **Done when:** each matches design.md section 13 with no borders. — Done; RNTL smoke tests (8) pass; 40/40 suite green. On-device visual pass pending.
 - [x] **T1.9 Glyphs.** Custom SVG identity glyphs (Space, Today, Vault, You, xp, gold, key) plus a filled icon set for utility icons. **Done when:** all glyphs render crisply at 24 dp, solid only. — Custom glyphs in `src/ui/Glyphs.tsx` (react-native-svg, solid fills, one even-odd ring on Key). Utility set via `phosphor-react-native` (filled weight, D-037). Crispness at 24dp to be eyeballed on device.
-- [ ] **T1.10 `Dock`** per design.md 12: floating pill, four glyphs, selected shows bone pill plus label, fades to 30% after 3 s idle, returns on touch. **Done when:** it works as the `Tabs` tab bar. — Component done (`src/ui/Dock.tsx`, idle fade, bone selection pill); **tab wiring intentionally deferred to T5.2** when `(tabs)` routes exist. Not ticking until it drives `Tabs`.
+- [x] **T1.10 `Dock`** per design.md 12: floating pill, four glyphs, selected shows bone pill plus label, fades to 30% after 3 s idle, returns on touch. **Done when:** it works as the `Tabs` tab bar. — `src/ui/Dock.tsx` now drives all four destinations through expo-router SDK 58's `BottomTabBarProps.navigateToTab(routeKey)` (T5.2); idle fade and bone selection pill retained. Device visual/navigation QA remains pending.
 - [x] **T1.11 `Moment` helper** for the three-beat choreography (anticipation, burst, settle), tap to skip, hard cap 2.5 s to interactive, reduced-motion variant (200 ms fades, static glow). **Done when:** a dev demo plays quest-complete, rarity bloom and rank-up at three intensities. — `src/ui/Moment.tsx`; demo buttons in the dev gallery at small/medium/large. Three intensities share the same timeline shape; the three narrative framings land with their call sites (T5.6, T7.1, T7.7). On-device feel pending.
 - [x] **T1.12 Haptics map** per design.md section 9 as one wrapper honoring the setting. **Done when:** every mapped event has a call site helper. — `src/ui/haptics.ts`; setting lives in a module holder until the settings store lands (T6.9); default on (D-025). Sound off.
 - [x] **T1.13 Dev gallery route** (guarded by `__DEV__`) showing every component and Core state at 100% and 130% font scale for visual QA. **Done when:** excluded from release builds. — `app/dev-gallery.tsx`: all components, glyphs, Core states/ranks, Moment demo; `__DEV__`-guarded and unlinked (release renders null). 130% shown as a 1.3× transform-zoom section plus the live system font scale readout; true 130% font-scale QA stays on-device via the Android setting (covered by T11.1). Deviation logged (D-038).
@@ -1045,18 +1066,18 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 5: Core loop screens (Milestone M1)
 
-- [ ] **T5.1 Root layout:** fonts, splash, DB and memory init, migrations, store hydration, theme, notification handler, error boundary with the copy rule. **Done when:** cold start reaches Space with correct state.
-- [ ] **T5.2 `(tabs)/_layout`** using `Tabs` with the custom `Dock`. **Done when:** four destinations navigate with spring transitions.
-- [ ] **T5.3 Space screen** (design.md 11): Core, one System line, one primary action, dock fade, optional single quiet caption. Source of the line and action derived from engine state. **Done when:** matches the design checklist (focal point, 70% empty).
-- [ ] **T5.4 Today screen** (design.md 15.2): floor shapes top to bottom, current floor bone, cleared sage, locked surface-1, boss largest ember-container, no connectors. **Done when:** reflects live engine state.
-- [ ] **T5.5 Quest screen** (design.md 15.3) with timestamp-based timer, liquid fill, two-minute version, stakes and reward chips. **Done when:** survives process death and resume correctly.
-- [ ] **T5.6 Completion flow:** payout transaction, roll Moment, reply line from the picker, Notice, haptics, dungeon and floor progression. **Done when:** rewards equal engine output exactly; ledger updated.
-- [ ] **T5.7 Sealed content runtime:** evaluator runs on resume, events and a foreground interval; reveal animation for hidden quests; budgets enforced. **Done when:** a sealed quest appears exactly when its condition is met.
-- [ ] **T5.8 Complete Day ceremony** (design.md 15.5): tally count-up, up to three reward numerals, roll bursts, insight line, optional mood chips and one-line note, planning pulse. **Done when:** closes the day atomically and triggers the nightly run.
-- [ ] **T5.9 Return screen and missed-day application** (design.md 15.6). **Done when:** a simulated 4-day gap applies the exact penalties for the mode and leads into one Complete Day.
-- [ ] **T5.10 Plan reveal** (design.md 15.7) with morning-reveal and reveal-immediately settings. **Done when:** both modes work.
-- [ ] **T5.11 Day lifecycle service:** on app open ensure the active day exists, detect missed days, handle stale days, activate planned days. **Done when:** correct across a simulated week using an injectable clock.
-- [ ] **T5.12 Vertical slice check (M1):** play 7 simulated days on the mock planner inside the app, including a partial day and a 3-day gap. **Done when:** no crashes, state consistent, ledger reconciles, and the design checklist passes on every screen so far.
+- [x] **T5.1 Root layout:** fonts, splash, DB and memory init, migrations, store hydration, theme, notification handler, error boundary with the copy rule. **Done when:** cold start reaches Space with correct state. — `app/_layout.tsx`: boot order fonts → DB+migrate → `reconcileOnOpen` → memory self-heal → expiry sweep → hydration → sealed evaluation; splash held until boot resolves; boot error screen with retry; boot-aware routing (`/return` with penalty params, `/plan-reveal`, tabs) via `useRootNavigationState` + replace (expo-router 58 has no dynamic `initialRouteName`). Cold start on a device is unverified (no device on host).
+- [x] **T5.2 `(tabs)/_layout`** using `Tabs` with the custom `Dock`. **Done when:** four destinations navigate with spring transitions. — `app/(tabs)/_layout.tsx`: Space/Today/Vault/You; Dock drives the SDK 58 tab bar through `BottomTabBarProps.navigateToTab(routeKey)`; screens use the `fade` animation.
+- [x] **T5.3 Space screen** (design.md 11): Core, one System line, one primary action, dock fade, optional single quiet caption. Source of the line and action derived from engine state. **Done when:** matches the design checklist (focal point, 70% empty). — `app/(tabs)/index.tsx`: line + action + Core state derive from `useDayBoard` (plan × quests) and the day store; Begin/Resume/Close-the-day/Plan-my-day; swipe-up → Today; Day-N caption from `openedDayCount`. Visual checklist unverified on device.
+- [x] **T5.4 Today screen** (design.md 15.2): floor shapes top to bottom, current floor bone, cleared sage, locked surface-1, boss largest ember-container, no connectors. **Done when:** reflects live engine state. — `app/(tabs)/today.tsx` + `src/ui/FloorRow.tsx`; states come from `floorStates()` over the live quest rows; 1 s countdown tick; empty state offers Plan-my-day.
+- [x] **T5.5 Quest screen** (design.md 15.3) with timestamp-based timer, liquid fill, two-minute version, stakes and reward chips. **Done when:** survives process death and resume correctly. — `app/quest/[questId].tsx`: the countdown is `questDeadline(started_at)` recomputed, never accumulated, so process death/resume is exact; the 1 s tick also sweeps expiry; Core liquid fill behind the hero numeral; clay stakes chip + ember reward chip (`questReward` preview); two-minute version toggle; stored reply line on reopen.
+- [x] **T5.6 Completion flow:** payout transaction, roll Moment, reply line from the picker, Notice, haptics, dungeon and floor progression. **Done when:** rewards equal engine output exactly; ledger updated. — Payout happens once at Complete Day (D-050), so the tap itself only transitions state and stores the picked reply line in `quests.result_json`; haptics (`questComplete`, boss → `bigMoment`); roll bursts play in the ceremony. `closeDay.test.ts` proves ledger == engine summary and idempotency.
+- [x] **T5.7 Sealed content runtime:** evaluator runs on resume, events and a foreground interval; reveal animation for hidden quests; budgets enforced. **Done when:** a sealed quest appears exactly when its condition is met. — `src/services/sealedEvents.ts` evaluates on boot, app foreground, screen focus plus a 60-second focused poll (`useDayBoard`) and quest completion; only today's active plan can fire, random events wait for their compiled `fire_at`, and `subscribeSealedEvents` announces through one root Notice queue. `sealedEvents.test.ts` proves reveal-once, active-day scoping, fire-time and window under-firing. The bespoke reveal animation is deferred — the reveal is a Notice in M1.
+- [x] **T5.8 Complete Day ceremony** (design.md 15.5): tally count-up, up to three reward numerals, roll bursts, insight line, optional mood chips and one-line note, planning pulse. **Done when:** closes the day atomically and triggers the nightly run. — `app/complete-day.tsx` + `src/services/closeDay.ts`: paced stages (Day closed. → completed tally → xp/gold/keys count-ups + roll burst + level-up → insight/mood/note → planning), close is atomic/idempotent and mount-replay safe; Continue is guarded against double submission. `planDateAfterClose` targets tomorrow after a current close but today after a stale close, then immediate/morning reveal follows `reveal_mode`.
+- [x] **T5.9 Return screen and missed-day application** (design.md 15.6). **Done when:** a simulated 4-day gap applies the exact penalties for the mode and leads into one Complete Day. — `app/return.tsx` reports the reconcile outcome (days missed, clay xp/gold numerals, shields, streak/rank notes) and leads into Complete Day for `pendingCloseDate`. Boot routes here for a stale unclosed day even when there is no missed-day gap. Penalty math is covered by the engine + `dayLifecycle` tests; the 4-day in-app gap playthrough is device-pending.
+- [x] **T5.10 Plan reveal** (design.md 15.7) with morning-reveal and reveal-immediately settings. **Done when:** both modes work. — `app/plan-reveal.tsx`: arch Core, dungeon name, day-open line, floor count, Enter clears `reveal_pending_date`. Immediate mode routes here right after the ceremony; morning mode sets `reveal_pending_date` and boot routes here on the first open of that day.
+- [x] **T5.11 Day lifecycle service:** on app open ensure the active day exists, detect missed days, handle stale days, activate planned days. **Done when:** correct across a simulated week using an injectable clock. — `src/services/dayLifecycle.ts` (`reconcileOnOpen`, injectable `now`/boundary, 7 tests) plus the streak/shield fix in `applyMissedDays`; returns `penalty` + `pendingCloseDate` for the Return flow.
+- [ ] **T5.12 Vertical slice check (M1):** play 7 simulated days on the mock planner inside the app, including a partial day and a 3-day gap. **Done when:** no crashes, state consistent, ledger reconciles, and the design checklist passes on every screen so far. — **Not ticked: the in-app playthrough and per-screen design checklist need a device/emulator.** Evidence so far is headless: `npm run simulate` 14 days (incl. a 2-day gap) green at 74% avg completion, 0 validation/safety issues, ledger reconciles (xp 902 · gold 438 · keys 24); 458 jest tests green incl. the new board/close/sealed suites.
 
 ---
 
@@ -1246,6 +1267,11 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-048 | The nightly/awakening/weekly/amend runs serialize through an `ai_runs`-backed lock with 30-min stale reclamation; tokens logged per run | Two concurrent planners would double-write memory and plans; a crashed run must not wedge the lock forever |
 | D-049 | In-day amendments are ops on the live plan (shrink/swap/drop/rescope) bounded by code: ≤3 ops, boss undroppable, effort/intensity only shrink, swap text scanned by the safety floor; applied to both quests table and plan_json; quest state truth stays in the quests table | The model must be able to react to reality without being able to break the plan or the economy |
 
+| D-050 | Quest payout happens exactly once, at Complete Day, through the engine facade (`closeDayFor` → `closeDayTransaction`): rewards, rolls, keys, level-ups. The quest-screen tap only transitions state and stores the pre-written reply line in `quests.result_json` | Paying per tap would double-pay against the facade and the simulation; the ceremony is also where the numbers belong emotionally |
+| D-051 | Sealed quests that never revealed themselves are excluded from the day tally and from `engine.closeDay`; once an event fires they are ordinary floors | The player cannot fail content they were never shown; a hidden boss that stays hidden must not silently drain the day |
+| D-052 | All quest deadline math delegates to the engine's `questDeadline` (`src/engine/quest/machine.ts`): wall-clock (`atClockTime`) deadlines belong to the day the quest was started, so starting late means late/expired, never "due tomorrow". `start_within` quests show no running countdown in M1 (no `offered_at` column yet) | Two hand-rolled deadline implementations had already diverged (a `+24 h` roll made late starts look on time); one canonical function, tested |
+| D-053 | The boot destination is chosen imperatively after boot (`useRootNavigationState` + `router.replace` in a layout effect), not by a static initial route; the Return screen receives the reconcile outcome as string route params | expo-router 58 omits `initialRouteName` from `Stack`, and the target depends on runtime reconcile results, so a static `unstable_settings.anchor` cannot express it |
+
 *(Append new decisions below. Never delete rows.)*
 
 ---
@@ -1271,11 +1297,11 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | Phase | Scope | Status | Last updated |
 |---|---|---|---|
 | 0 | Bootstrap and infrastructure | CI green, APK builds (T0.7 + T0.10 with-secrets await a device/owner) | 2026-12-12 |
-| 1 | Theme and design system | code complete (T1.1–T1.14; T1.10 tail = T5.2 tab wiring; on-device visual QA pending — no device on host) | 2026-12-12 |
+| 1 | Theme and design system | code complete (T1.1–T1.14 incl. Dock tab wiring; on-device visual QA pending — no device on host) | 2026-12-15 |
 | 2 | Domain and engine | done — 279 tests green; on-device n/a (pure TS) | 2026-12-13 |
 | 3 | Data and memory | done — 369 tests green (memory tree seeded/verified, repos + atomic transactions, zustand boot hydration); on-device boot check pending | 2026-12-13 |
 | 4 | AI layer | done — 433 tests green; mock planner property-tested (1000 seeds); 14-day headless simulation passes; on-device/live-provider runs pending | 2026-12-13 |
-| 5 | Core loop screens (M1) | not started | |
+| 5 | Core loop screens (M1) | code complete (T5.1–T5.11; 458 tests + 14-day headless simulation green). T5.12 in-app 7-day playthrough and per-screen visual QA await an Android device; Vault/You remain minimal until Phase 7 | 2026-12-15 |
 | 6 | Awakening, questions, settings | not started | |
 | 7 | Rewards screens (M2) | not started | |
 | 8 | Native and integrations (M3) | not started | |
@@ -1284,6 +1310,36 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-15
+Worked on (task ids): T1.10 tail, T5.1-T5.12 (Phase 5 code complete;
+  T5.12 device check open)
+Done: Bootstrapped the real app shell with database/memory/store startup,
+  boot-aware routing, foreground expiry and sealed evaluation, and an error
+  path. Added the four-tab Dock shell; live Space and Today boards; timestamp-
+  based quest detail with Core fill, two-minute version, chips and stored
+  replies; atomic idempotent Complete Day payout/ceremony and post-close
+  planning; missed-day Return; immediate/morning plan reveal. Sealed events
+  now reveal once from boot, foreground, focus or completion and announce via
+  one root Notice queue. All deadline math uses engine questDeadline. Added
+  lifecycle/board/close/planning/sealed suites (24 focused tests). Full
+  verify: 458 tests, 47 suites, zero type/lint/design errors; memory seed
+  valid. Headless 14-day simulation: 74% average completion, zero validation
+  or safety issues, ledger xp 902 / gold 438 / keys 24. Android JavaScript
+  export succeeded (5,397 modules); Hermes bytecode generation remains
+  unverified on this host because its bundled compiler exits with SIGILL.
+Decisions made (ids): D-050..D-053
+Problems / blockers:
+  - T5.12 is intentionally unticked: no Android device/emulator is available
+    for the seven-day in-app playthrough, partial/three-day-gap run, process
+    death checks or per-screen design checklist (Q6). No device QA is claimed.
+  - Sealed reveal uses the existing Notice rather than a bespoke animation;
+    Vault and You show real minimal data until Phase 7. Background scheduling
+    remains Phase 8. The mock still emits its single-dungeon M1 plan shape.
+  - Live AI remains unverified without an API key; the mock covers the app
+    contract. The APK size target remains open under D-036.
+Next: Phase 6 (Awakening, question cards, settings), keeping T5.12/Q6 open
+  for the owner's device pass.
 ```
 Date: 2026-12-13 (even later)
 Worked on (task ids): T4.1-T4.11 (Phase 4 complete)

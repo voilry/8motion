@@ -13,14 +13,11 @@ import { DaysRepo } from '../data/repositories/days';
 import { PlansRepo } from '../data/repositories/plans';
 import { AiRunsRepo } from '../data/repositories/system';
 import { addLocalDays, appDayOf } from '../engine/clock';
+import type { LocalDate } from '../engine/types';
 import { stablePrefix } from './prompts/frozen';
 import { buildSnapshot } from './prompts/snapshot';
 import { buildUserMessage } from './prompts/user';
-import {
-  runAgent,
-  type AgentRunResult,
-  type ToolDefinition,
-} from './agent/loop';
+import { runAgent, type AgentRunResult, type ToolDefinition } from './agent/loop';
 import {
   createMemoryToolContext,
   read_file,
@@ -50,6 +47,8 @@ export interface NightlyDeps {
   boundaryHour?: number;
   /** Compile seed; pass a fixed value in tests. */
   seed?: string;
+  /** Override which dates get planned (default: tomorrow + plan length). Used by "plan my day" for same-day planning. */
+  forDates?: LocalDate[];
   /** Overrides the digest text (tests, and the Phase 5 close-day path). */
   digestText?: string;
   /** Extra validation-retry rounds after the first attempt. Default 2. */
@@ -82,13 +81,23 @@ const memoryToolSpecs = (): ToolDefinition[] => [
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Path relative to the memory root, e.g. user/patterns.md' },
-        heading: { type: 'string', description: 'Optional section heading to read only that section' },
+        path: {
+          type: 'string',
+          description: 'Path relative to the memory root, e.g. user/patterns.md',
+        },
+        heading: {
+          type: 'string',
+          description: 'Optional section heading to read only that section',
+        },
       },
       required: ['path'],
     },
     handler: async (args, ctx) =>
-      read_file(ctx['memory'] as MemoryToolContext, args.path as string, args.heading as string | undefined),
+      read_file(
+        ctx['memory'] as MemoryToolContext,
+        args.path as string,
+        args.heading as string | undefined,
+      ),
   },
   {
     name: 'write_patch',
@@ -101,7 +110,10 @@ const memoryToolSpecs = (): ToolDefinition[] => [
         op: {
           type: 'object',
           properties: {
-            kind: { type: 'string', enum: ['create_file', 'compact', 'replace_section', 'append_section'] },
+            kind: {
+              type: 'string',
+              enum: ['create_file', 'compact', 'replace_section', 'append_section'],
+            },
             content: { type: 'string' },
             heading: { type: 'string' },
             body: { type: 'string' },
@@ -123,7 +135,11 @@ const memoryToolSpecs = (): ToolDefinition[] => [
       required: ['query'],
     },
     handler: async (args, ctx) =>
-      search_memory(ctx['memory'] as MemoryToolContext, args.query as string, (args.limit as number) ?? 5),
+      search_memory(
+        ctx['memory'] as MemoryToolContext,
+        args.query as string,
+        (args.limit as number) ?? 5,
+      ),
   },
   {
     name: 'log_decision',
@@ -133,7 +149,8 @@ const memoryToolSpecs = (): ToolDefinition[] => [
       properties: { text: { type: 'string' } },
       required: ['text'],
     },
-    handler: async (args, ctx) => log_decision(ctx['memory'] as MemoryToolContext, args.text as string),
+    handler: async (args, ctx) =>
+      log_decision(ctx['memory'] as MemoryToolContext, args.text as string),
   },
 ];
 
@@ -152,7 +169,7 @@ function restedYesterday(db: SqlDatabase, today: string): boolean {
   const yesterday = addLocalDays(today, -1);
   const row = new DaysRepo(db).getByDate(yesterday);
   if (!row) return true; // unknown — don't block intensity 5 on missing data alone
-  const debrief = row.debrief_json ? JSON.parse(row.debrief_json) as { dayType?: string } : {};
+  const debrief = row.debrief_json ? (JSON.parse(row.debrief_json) as { dayType?: string }) : {};
   if (debrief.dayType === 'rest' || debrief.dayType === 'recovery') return true;
   const plan = row.plan_id ? new PlansRepo(db).get(row.plan_id) : undefined;
   if (!plan) return false;
@@ -217,7 +234,8 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
 
   const settings = new SettingsRepo(db);
   const planLengthDays = readPlanLength(settings);
-  const forDates = Array.from({ length: planLengthDays }, (_, i) => addLocalDays(tomorrow, i));
+  const forDates =
+    deps.forDates ?? Array.from({ length: planLengthDays }, (_, i) => addLocalDays(tomorrow, i));
 
   const finish = (
     status: NightlyResult['status'],
@@ -255,7 +273,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     const digest = deps.digestText ?? defaultDigest(db, today);
     const systemPrompt = stablePrefix(progress.persona, progress.mode);
     const task =
-      `Plan the next ${planLengthDays === 1 ? 'day' : `${planLengthDays} days`} starting ${tomorrow}. ` +
+      `Plan the ${forDates.length === 1 ? 'day' : `next ${forDates.length} days`} starting ${forDates[0]}. ` +
       `Read the memory files you need, then call submit_plan with the complete plan. ` +
       `Days to plan: ${forDates.join(', ')}.`;
     const baseMessage = buildUserMessage({ task, map, snapshot, digest });
@@ -293,7 +311,10 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
               restedYesterday: restedYesterday(db, today),
             });
             if (!checked.ok) {
-              return { ok: false, errors: checked.issues.map((i) => `${i.code} ${i.path}: ${i.message}`) };
+              return {
+                ok: false,
+                errors: checked.issues.map((i) => `${i.code} ${i.path}: ${i.message}`),
+              };
             }
             return { ok: true };
           },
@@ -316,7 +337,8 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
         break;
       }
       if (result.status === 'step_limit') {
-        feedback = 'You stopped at the step limit without calling submit_plan. Fewer reads, then submit.';
+        feedback =
+          'You stopped at the step limit without calling submit_plan. Fewer reads, then submit.';
         lastError = 'step limit reached';
         continue; // allow a final retry with the hint
       }
@@ -326,7 +348,11 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
 
     if (plan) {
       const planId = persistValidated(db, plan, deps.seed, now);
-      await afterglow(deps, runId, `Nightly plan ${planId} submitted (${attempts} attempt${attempts === 1 ? '' : 's'})`);
+      await afterglow(
+        deps,
+        runId,
+        `Nightly plan ${planId} submitted (${attempts} attempt${attempts === 1 ? '' : 's'})`,
+      );
       return finish('submitted', planId, attempts, totalUsage);
     }
 
@@ -337,11 +363,19 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     });
     const planId = persistValidated(db, fallback, deps.seed, now);
     logger.warn('nightly', 'planning failed; used fallback plan', { lastError, runId });
-    await afterglow(deps, runId, `Nightly fallback plan ${planId} (${lastError || 'validation failed'})`);
+    await afterglow(
+      deps,
+      runId,
+      `Nightly fallback plan ${planId} (${lastError || 'validation failed'})`,
+    );
     return finish('fallback', planId, attempts, totalUsage, lastError);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logger.error('nightly', 'nightly run crashed', { error: message, runId, stack: err instanceof Error ? err.stack : undefined });
+    logger.error('nightly', 'nightly run crashed', {
+      error: message,
+      runId,
+      stack: err instanceof Error ? err.stack : undefined,
+    });
     if (process.env.AI_DEBUG) console.error('NIGHTLY DEBUG', err);
     let planId: string | undefined;
     try {
