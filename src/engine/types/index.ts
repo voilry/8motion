@@ -24,13 +24,7 @@ export type WorldPhase = 'awakening' | 'calibration' | 'growth' | 'plateau' | 'm
 export type DayType = 'normal' | 'boss' | 'recovery' | 'rest' | 'catch_up';
 export type DayState = 'planned' | 'active' | 'closed' | 'auto_closed' | 'missed';
 export type UserState =
-  | 'active'
-  | 'idle'
-  | 'scrolling'
-  | 'in_quest'
-  | 'resting'
-  | 'sleeping'
-  | 'away';
+  'active' | 'idle' | 'scrolling' | 'in_quest' | 'resting' | 'sleeping' | 'away';
 
 export type Rank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -119,8 +113,10 @@ export type ReplyTag =
 export type ReplyLines = Partial<Record<ReplyTag, string>>;
 
 export interface PlannedQuest {
-  /** AI-assigned handle unique within the plan (used by conditions/rules). */
+  /** AI-assigned handle unique within its plan day (used by conditions/rules). */
   key: string;
+  /** Standalone quest date; dungeon floors inherit their dungeon's day. */
+  day?: LocalDate;
   kind: QuestKind;
   title: string;
   objective: string;
@@ -164,6 +160,8 @@ export type DungeonFailureOutcome = 'reopen_smaller' | 'rank_cost';
 
 export interface DungeonPlan {
   key: string;
+  /** Date within Plan.forDates; omitted means the first plan day. */
+  day?: LocalDate;
   name: string;
   rank: Rank;
   theme: string;
@@ -185,6 +183,8 @@ export type SealedEventType = 'hidden_quest' | 'interrupt' | 'random_event' | 'q
 
 export interface SealedEvent {
   id: string;
+  /** Date within Plan.forDates; omitted means the first plan day. */
+  day?: LocalDate;
   type: SealedEventType;
   /** Id of the quest/question this event reveals. */
   payloadRef: string;
@@ -210,6 +210,8 @@ export type QuestionType = 'single' | 'multi' | 'slider' | 'ranking' | 'text';
 
 export interface QuestionCardPlan {
   key: string;
+  /** Date within Plan.forDates; omitted means the first plan day. */
+  day?: LocalDate;
   type: QuestionType;
   prompt: string;
   options?: string[];
@@ -354,11 +356,7 @@ export interface Wallet {
 }
 
 export type InventoryKind =
-  | 'streak_shield'
-  | 'quest_reroll'
-  | 'rest_pass'
-  | 'xp_boost'
-  | 'cooldown_lift';
+  'streak_shield' | 'quest_reroll' | 'rest_pass' | 'xp_boost' | 'cooldown_lift';
 
 export type Inventory = Partial<Record<InventoryKind, number>>;
 

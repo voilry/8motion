@@ -7,19 +7,12 @@
  * by default (design.md 9 / D-025). Sound is out of scope (off in v1).
  */
 import * as Haptics from 'expo-haptics';
+import { hapticsEnabled } from './feedbackPreferences';
 
-let enabled = true;
-
-export function setHapticsEnabled(value: boolean) {
-  enabled = value;
-}
-
-export function hapticsEnabled() {
-  return enabled;
-}
+export { setHapticsEnabled, hapticsEnabled } from './feedbackPreferences';
 
 const safe = (fn: () => Promise<void>) => () => {
-  if (!enabled) return;
+  if (!hapticsEnabled()) return;
   fn().catch(() => {
     // Haptics are best-effort; never crash on unsupported devices.
   });

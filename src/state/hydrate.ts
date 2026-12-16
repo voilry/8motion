@@ -18,6 +18,7 @@ import { useProgressStore } from './progressStore';
 import { useWalletStore } from './walletStore';
 import { useDayStore } from './dayStore';
 import { usePlanStore } from './planStore';
+import { setHapticsEnabled, setSoundEnabled } from '@/ui/feedbackPreferences';
 
 export interface HydrationSummary {
   today: string;
@@ -27,14 +28,13 @@ export interface HydrationSummary {
   planParsed: boolean;
 }
 
-export function hydrateFromDatabase(
-  db: SqlDatabase,
-  now: Date = new Date(),
-): HydrationSummary {
+export function hydrateFromDatabase(db: SqlDatabase, now: Date = new Date()): HydrationSummary {
   // Settings first: they carry the day boundary used for "today".
   const settingsRows = new SettingsRepo(db).all();
   const settings = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
   useSettingsStore.getState().setAll(settings);
+  setHapticsEnabled(settings['haptics'] !== false);
+  setSoundEnabled(settings['sound'] === true);
 
   const boundaryRaw = settings['day_boundary'];
   const boundaryHour =

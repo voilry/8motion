@@ -95,7 +95,12 @@ describe('compilePlan', () => {
           condition: {
             kind: 'all',
             children: [
-              { leaf: 'scroll_minutes_gte', n: 40, windowMin: 180, categories: ['social', 'video'] },
+              {
+                leaf: 'scroll_minutes_gte',
+                n: 40,
+                windowMin: 180,
+                categories: ['social', 'video'],
+              },
               { leaf: 'idle_minutes_gte', n: 30 },
             ],
           },
@@ -114,6 +119,39 @@ describe('compilePlan', () => {
     });
   });
 
+  it('compiles independent day-scoped rows for a two-day plan', () => {
+    const p = planWith((plan) => {
+      const secondDay = '2026-03-17';
+      plan.forDates = ['2026-03-16', secondDay];
+      plan.dungeons[0]!.day = '2026-03-16';
+      plan.dungeons.push({ ...JSON.parse(JSON.stringify(plan.dungeons[0]!)), day: secondDay });
+      plan.quests[0]!.day = '2026-03-16';
+      plan.quests.push({ ...JSON.parse(JSON.stringify(plan.quests[0]!)), day: secondDay });
+      plan.sealed[0]!.day = '2026-03-16';
+      plan.sealed.push({ ...plan.sealed[0]!, day: secondDay });
+      plan.questions[0]!.day = '2026-03-16';
+      plan.questions.push({ ...plan.questions[0]!, day: secondDay });
+    });
+
+    const out = compilePlan(p);
+    expect(out.quests).toHaveLength(8);
+    expect(out.quests.filter((q) => q.day === '2026-03-16')).toHaveLength(4);
+    expect(out.quests.filter((q) => q.day === '2026-03-17')).toHaveLength(4);
+    expect(out.dungeons.map((d) => d.day)).toEqual(['2026-03-16', '2026-03-17']);
+    expect(out.sealedEvents.map((ev) => ev.day)).toEqual(['2026-03-16', '2026-03-17']);
+    expect(out.questions.map((q) => q.day)).toEqual(['2026-03-16', '2026-03-17']);
+    expect(new Set(out.quests.map((q) => q.id)).size).toBe(8);
+    expect(new Set(out.sealedEvents.map((ev) => ev.id)).size).toBe(2);
+    expect(new Set(out.questions.map((q) => q.id)).size).toBe(2);
+  });
+
+  it('rejects content assigned outside the plan dates', () => {
+    const p = planWith((plan) => {
+      plan.quests[0]!.day = '2026-03-17';
+    });
+    expect(() => compilePlan(p)).toThrow(CompileError);
+  });
+
   it('rejects a sealed event pointing at a missing quest', () => {
     const p = planWith((plan) => {
       plan.sealed[0].payloadRef = 'does-not-exist';
@@ -123,7 +161,13 @@ describe('compilePlan', () => {
 
   it('rejects a rule pointing at a missing quest', () => {
     const p = planWith((plan) => {
-      plan.rules = [{ id: 'rule-x', condition: { leaf: 'streak_gte', n: 3 }, action: { type: 'reveal', questKey: 'nope' } }];
+      plan.rules = [
+        {
+          id: 'rule-x',
+          condition: { leaf: 'streak_gte', n: 3 },
+          action: { type: 'reveal', questKey: 'nope' },
+        },
+      ];
     });
     expect(() => compilePlan(p)).toThrow(CompileError);
   });

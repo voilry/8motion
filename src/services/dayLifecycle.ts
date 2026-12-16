@@ -12,7 +12,6 @@
  * cut but the days are still recorded as missed.
  */
 import type { SqlDatabase } from '../data/db/driver';
-import { SettingsRepo } from '../data/repositories/settings';
 import { ProgressRepo } from '../data/repositories/progress';
 import { DaysRepo } from '../data/repositories/days';
 import { PlansRepo } from '../data/repositories/plans';
@@ -22,6 +21,7 @@ import { applyMissedDays } from '../engine/economy/penalties';
 import { rankForLevel } from '../engine/economy/progression';
 import { appDayOf, addLocalDays, compareLocalDate, DEFAULT_BOUNDARY_HOUR } from '../engine/clock';
 import { logger } from './logger';
+import { activeOverride } from './overrides';
 
 export interface PenaltySummary {
   xpLost: number;
@@ -60,7 +60,6 @@ export function reconcileOnOpen(
   const today = appDayOf(now, boundaryHour);
   const days = new DaysRepo(db);
   const progress = new ProgressRepo(db);
-  const settings = new SettingsRepo(db);
 
   const p = progress.get();
   const lastOpened = p.lastOpenedDate;
@@ -78,8 +77,7 @@ export function reconcileOnOpen(
     }
   }
 
-  const override = settings.get<{ active: boolean; until?: string }>('override');
-  const overrideActive = !!override?.active && (!override.until || override.until >= today);
+  const overrideActive = activeOverride(db, now) !== null;
 
   let newlyMissed: string[] = [];
   let penaltyApplied = false;

@@ -35,12 +35,13 @@ export class PlansRepo {
       for (const dungeon of compiled.dungeons) {
         const src = dungeonsByKey.get(dungeon.key)!;
         this.db.run(
-          `INSERT INTO dungeons (id, plan_id, local_key, name, rank, theme, state, window_start, window_end, reward_json, failure_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO dungeons (id, plan_id, local_key, local_date, name, rank, theme, state, window_start, window_end, reward_json, failure_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             dungeon.id,
             plan.planId,
             dungeon.key,
+            dungeon.day,
             dungeon.name,
             dungeon.rank,
             dungeon.theme,
@@ -56,17 +57,18 @@ export class PlansRepo {
       for (const quest of compiled.quests) {
         this.db.run(
           `INSERT INTO quests (
-             id, plan_id, dungeon_id, local_key, floor_index, is_boss, kind,
+             id, plan_id, dungeon_id, local_key, local_date, floor_index, is_boss, kind,
              title, objective, target_json, timer_json, state,
              reward_json, stakes_json, cue, two_min_version, identity_vote,
              need_tag, effort_min, intensity, category, verification_json,
              predicted_p, lines_json, sealed, condition_json, window_json
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             quest.id,
             plan.planId,
             quest.dungeonId,
             quest.key,
+            quest.day,
             quest.floorIndex,
             quest.isBoss ? 1 : 0,
             quest.kind,
@@ -96,11 +98,12 @@ export class PlansRepo {
 
       for (const ev of compiled.sealedEvents) {
         this.db.run(
-          `INSERT INTO sealed_events (id, plan_id, type, payload_ref, condition_json, window_start, window_end, max_fires, fire_at, state)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sealed')`,
+          `INSERT INTO sealed_events (id, plan_id, local_date, type, payload_ref, condition_json, window_start, window_end, max_fires, fire_at, state)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sealed')`,
           [
             ev.id,
             plan.planId,
+            ev.day,
             ev.type,
             ev.payloadRef,
             JSON.stringify(ev.condition),
@@ -113,17 +116,24 @@ export class PlansRepo {
       }
 
       for (const q of compiled.questions) {
-        const src = plan.questions.find((p) => p.key === q.key);
+        const src = plan.questions.find(
+          (p) => p.key === q.key && (p.day ?? plan.forDates[0]) === q.day,
+        );
         this.db.run(
-          `INSERT INTO question_cards (id, plan_id, local_key, type, prompt, options_json, target_file, reason, state)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+          `INSERT INTO question_cards (
+             id, plan_id, local_key, local_date, type, prompt, options_json,
+             min_value, max_value, target_file, reason, state
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
           [
             q.id,
             plan.planId,
             q.key,
+            q.day,
             src?.type ?? 'text',
             src?.prompt ?? '',
             src?.options ? JSON.stringify(src.options) : null,
+            src?.min ?? null,
+            src?.max ?? null,
             src?.targetFile ?? 'user/patterns.md',
             src?.reason ?? '',
           ],

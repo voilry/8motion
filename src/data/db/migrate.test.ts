@@ -1,12 +1,33 @@
 import { createNodeSqliteDatabase } from './nodeSqlite';
 import { applyPragmas, withTransaction } from './driver';
 import { migrate, SCHEMA_VERSION } from './migrate';
+import { MIGRATIONS } from './migrations';
 
 const EXPECTED_TABLES = [
-  'meta', 'settings', 'progress', 'ledger', 'days', 'plans', 'dungeons', 'quests',
-  'sealed_events', 'question_cards', 'stats', 'stat_events', 'titles', 'codex_sets',
-  'codex_items', 'inventory', 'gate_state', 'market_stock', 'predictions',
-  'decisions', 'ai_runs', 'usage_digests', 'embeddings', 'event_log',
+  'meta',
+  'settings',
+  'progress',
+  'ledger',
+  'days',
+  'plans',
+  'dungeons',
+  'quests',
+  'sealed_events',
+  'question_cards',
+  'stats',
+  'stat_events',
+  'titles',
+  'codex_sets',
+  'codex_items',
+  'inventory',
+  'gate_state',
+  'market_stock',
+  'predictions',
+  'decisions',
+  'ai_runs',
+  'usage_digests',
+  'embeddings',
+  'event_log',
 ];
 
 const freshDb = () => {
@@ -64,6 +85,31 @@ describe('migrate', () => {
     // temp_canary must NOT exist after rollback
     const row = db.first(`SELECT name FROM sqlite_master WHERE name = 'temp_canary'`);
     expect(row).toBeUndefined();
+    db.close();
+  });
+
+  it('backfills existing runtime rows when adding plan-day scope', () => {
+    const db = freshDb();
+    const initial = MIGRATIONS.find((m) => m.version === 1)!;
+    withTransaction(db, () => {
+      for (const statement of initial.statements) db.exec(statement);
+      db.exec('PRAGMA user_version = 1');
+    });
+    db.run(
+      `INSERT INTO plans (id, created_at, for_dates_json, status, source, plan_json)
+       VALUES ('old-plan', 1, '["2026-03-16"]', 'active', 'mock', '{}')`,
+    );
+    db.run(
+      `INSERT INTO question_cards (id, plan_id, local_key, type, prompt, target_file, reason)
+       VALUES ('old-question', 'old-plan', 'q', 'text', 'Prompt', 'user/patterns.md', 'learning')`,
+    );
+
+    expect(migrate(db).applied).toEqual(['2_day_scoped_runtime']);
+    expect(
+      db.first<{ local_date: string }>(
+        "SELECT local_date FROM question_cards WHERE id = 'old-question'",
+      ),
+    ).toEqual({ local_date: '2026-03-16' });
     db.close();
   });
 

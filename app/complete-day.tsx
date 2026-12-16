@@ -31,10 +31,12 @@ import { Core } from '@/ui/core/Core';
 import type { Rank } from '@/ui/core/forms';
 import { GoldGlyph, KeyGlyph } from '@/ui/Glyphs';
 import { haptics } from '@/ui/haptics';
+import { sound } from '@/ui/sound';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { getDatabase } from '@/data/db/singleton';
 import { closeDayFor, type CloseDayResult } from '@/services/closeDay';
 import { generatePlan, planDateAfterClose } from '@/services/planning';
+import { scheduledPlanDates } from '@/services/appSettings';
 import { DaysRepo } from '@/data/repositories/days';
 import { SettingsRepo } from '@/data/repositories/settings';
 import { hydrateFromDatabase } from '@/state/hydrate';
@@ -139,8 +141,13 @@ export default function CompleteDayScreen() {
   // Reward beats: one haptic when the roll burst appears.
   useEffect(() => {
     if (!result || result.alreadyClosed || stage !== 2) return;
-    if (rollCount > 0) haptics.bigMoment();
-    else haptics.questComplete();
+    if (rollCount > 0) {
+      haptics.bigMoment();
+      sound.bigMoment();
+    } else {
+      haptics.questComplete();
+      sound.questComplete();
+    }
   }, [stage, result, rollCount]);
 
   const advance = useCallback((to: Stage) => {
@@ -167,7 +174,7 @@ export default function CompleteDayScreen() {
     setStage(4);
     let status: 'ok' | 'failed' = 'ok';
     try {
-      const planned = await generatePlan(db, [revealDate]);
+      const planned = await generatePlan(db, scheduledPlanDates(db, revealDate));
       if (planned.status === 'failed') status = 'failed';
     } catch (err) {
       logger.warn('closeDay', 'post-close planning failed', { error: String(err) });

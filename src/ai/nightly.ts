@@ -12,12 +12,11 @@ import { LedgerRepo } from '../data/repositories/ledger';
 import { DaysRepo } from '../data/repositories/days';
 import { PlansRepo } from '../data/repositories/plans';
 import { AiRunsRepo } from '../data/repositories/system';
-import { addLocalDays, appDayOf } from '../engine/clock';
-import type { LocalDate } from '../engine/types';
+import { addLocalDays, appDayOf, appDayStartMs } from '../engine/clock';
 import { stablePrefix } from './prompts/frozen';
 import { buildSnapshot } from './prompts/snapshot';
 import { buildUserMessage } from './prompts/user';
-import { runAgent, type AgentRunResult, type ToolDefinition } from './agent/loop';
+import { runAgent, type AgentRunResult, type ChatClient, type ToolDefinition } from './agent/loop';
 import {
   createMemoryToolContext,
   read_file,
@@ -34,9 +33,9 @@ import { generateFallbackPlan } from '../engine/plan/fallback';
 import { appendDecision } from './memory/decisions';
 import { acquireRunLock } from './runLock';
 import { logger } from '../services/logger';
-import type { ChatClient } from './agent/loop';
+import { readDayBoundary, scheduledPlanDates } from '../services/appSettings';
 import type { ChatUsage } from './provider/types';
-import type { Plan } from '../engine/types';
+import type { LocalDate, Plan } from '../engine/types';
 import { regenerateMap } from './memory/map';
 
 export interface NightlyDeps {
@@ -159,11 +158,6 @@ function readRevealMode(db: SqlDatabase): 'morning' | 'immediate' {
   return row === 'immediate' ? 'immediate' : 'morning';
 }
 
-function readPlanLength(settings: SettingsRepo): number {
-  const raw = settings.get<number>('plan_length_days');
-  return raw === 1 || raw === 3 || raw === 7 ? raw : 1;
-}
-
 /** Rough rest check for the safety floor: did the day before `date` involve rest? */
 function restedYesterday(db: SqlDatabase, today: string): boolean {
   const yesterday = addLocalDays(today, -1);
@@ -181,6 +175,13 @@ function restedYesterday(db: SqlDatabase, today: string): boolean {
   }
 }
 
+const cleanInline = (value: unknown, max: number): string =>
+  String(value ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+
 function defaultDigest(db: SqlDatabase, today: string): string {
   const days = new DaysRepo(db);
   let missed = 0;
@@ -190,7 +191,35 @@ function defaultDigest(db: SqlDatabase, today: string): string {
     else if (row && (row.state === 'closed' || row.state === 'auto_closed')) break;
     else if (!row) break; // no data — stop counting
   }
-  return `days_missed: ${missed}`;
+  const lines = [`days_missed: ${missed}`];
+  const dayStart = appDayStartMs(today, readDayBoundary(db));
+  const questionEvents = db.all<{ type: string; payload_json: string | null }>(
+    `SELECT type, payload_json FROM event_log
+     WHERE type IN ('question_answered', 'question_skipped') AND at >= ?
+     ORDER BY id DESC LIMIT 10`,
+    [dayStart],
+  );
+  if (questionEvents.length > 0) {
+    lines.push('question_answers:');
+    for (const event of questionEvents.reverse()) {
+      try {
+        const payload = event.payload_json
+          ? (JSON.parse(event.payload_json) as Record<string, unknown>)
+          : {};
+        const verb = event.type === 'question_answered' ? 'answered' : 'skipped';
+        const answer =
+          payload.answer === undefined
+            ? ''
+            : ` -> ${cleanInline(JSON.stringify(payload.answer), 120)}`;
+        lines.push(
+          `- ${verb}: ${cleanInline(payload.prompt, 140)}${answer} (${cleanInline(payload.targetFile, 80)})`,
+        );
+      } catch {
+        lines.push('- unreadable question event');
+      }
+    }
+  }
+  return lines.join('\n');
 }
 
 function readLatestPlan(db: SqlDatabase): Plan | null {
@@ -220,9 +249,9 @@ function persistValidated(
 
 export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> {
   const now = deps.now ?? new Date();
-  const today = appDayOf(now, deps.boundaryHour ?? 4);
-  const tomorrow = addLocalDays(today, 1);
   const db = deps.db;
+  const today = appDayOf(now, deps.boundaryHour ?? readDayBoundary(db));
+  const tomorrow = addLocalDays(today, 1);
 
   const revealMode = readRevealMode(db);
   const runs = new AiRunsRepo(db);
@@ -232,10 +261,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
   }
   const runId = lock.runId!;
 
-  const settings = new SettingsRepo(db);
-  const planLengthDays = readPlanLength(settings);
-  const forDates =
-    deps.forDates ?? Array.from({ length: planLengthDays }, (_, i) => addLocalDays(tomorrow, i));
+  const forDates = deps.forDates ?? scheduledPlanDates(db, tomorrow);
 
   const finish = (
     status: NightlyResult['status'],
@@ -275,7 +301,10 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     const task =
       `Plan the ${forDates.length === 1 ? 'day' : `next ${forDates.length} days`} starting ${forDates[0]}. ` +
       `Read the memory files you need, then call submit_plan with the complete plan. ` +
-      `Days to plan: ${forDates.join(', ')}.`;
+      `Days to plan: ${forDates.join(', ')}.` +
+      (forDates.length > 1
+        ? ' Set day on every dungeon, standalone quest, sealed event and question; every date needs independent content within the daily budgets.'
+        : '');
     const baseMessage = buildUserMessage({ task, map, snapshot, digest });
 
     const memoryCtx = createMemoryToolContext(deps.fs, runId);

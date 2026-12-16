@@ -68,22 +68,31 @@ function buildBoardQuests(
   for (const d of dungeonRows) dungeonsById.set(d.id, { name: d.name, rank: d.rank });
 
   const planQuestByKey = new Map<string, { difficulty: number; rewardMultiplier: number }>();
+  const primaryDay = plan.forDates[0];
+  const metaKey = (day: string, key: string) => `${day}:${key}`;
   for (const d of plan.dungeons) {
+    const day = d.day ?? primaryDay;
     for (const f of d.floors) {
-      planQuestByKey.set(f.key, { difficulty: f.difficulty, rewardMultiplier: f.rewardMultiplier });
+      planQuestByKey.set(metaKey(day, f.key), {
+        difficulty: f.difficulty,
+        rewardMultiplier: f.rewardMultiplier,
+      });
     }
-    planQuestByKey.set(d.bossFloor.key, {
+    planQuestByKey.set(metaKey(day, d.bossFloor.key), {
       difficulty: d.bossFloor.difficulty,
       rewardMultiplier: d.bossFloor.rewardMultiplier,
     });
   }
   for (const q of plan.quests) {
-    planQuestByKey.set(q.key, { difficulty: q.difficulty, rewardMultiplier: q.rewardMultiplier });
+    planQuestByKey.set(metaKey(q.day ?? primaryDay, q.key), {
+      difficulty: q.difficulty,
+      rewardMultiplier: q.rewardMultiplier,
+    });
   }
 
   return quests.map((q) => {
     const fallback = { difficulty: 2, rewardMultiplier: 1 };
-    const meta = planQuestByKey.get(q.local_key) ?? fallback;
+    const meta = planQuestByKey.get(metaKey(q.local_date, q.local_key)) ?? fallback;
     const timer = safeJson<QuestTimer>(q.timer_json, { type: 'finish_by', minutes: q.effort_min });
     const target = safeJson<{ value: number; unit: string }>(q.target_json, {
       value: 1,
@@ -128,7 +137,7 @@ export function loadDayBoard(db: SqlDatabase, date: string): DayBoard | null {
   if (!parsed.success) return null;
   const plan = parsed.plan;
 
-  const quests = new QuestsRepo(db).listByPlan(row.id);
+  const quests = new QuestsRepo(db).listByPlan(row.id, date);
   const board = buildBoardQuests(db, row.id, plan, quests);
 
   board.sort((a, b) => {
@@ -139,7 +148,7 @@ export function loadDayBoard(db: SqlDatabase, date: string): DayBoard | null {
     return Number(a.isBoss) - Number(b.isBoss);
   });
 
-  const firstDungeon = plan.dungeons[0];
+  const firstDungeon = plan.dungeons.find((d) => (d.day ?? plan.forDates[0]) === date);
   return {
     planId: row.id,
     date,

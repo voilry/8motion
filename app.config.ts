@@ -44,6 +44,7 @@ const config: ExpoConfig = {
         defaultChannel: 'system',
       },
     ],
+    'expo-audio',
     'expo-background-task',
     'react-native-health-connect',
     'onnxruntime-react-native',

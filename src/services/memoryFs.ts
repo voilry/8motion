@@ -53,7 +53,7 @@ export function createExpoMemoryFs(): MemoryFs {
     },
     async mtime(relPath) {
       const file = fileFor(relPath);
-      return file.exists ? file.modificationTime ?? 0 : 0;
+      return file.exists ? (file.modificationTime ?? 0) : 0;
     },
     async listRecursive(relDir) {
       const safe = norm(relDir);

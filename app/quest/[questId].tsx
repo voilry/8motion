@@ -25,6 +25,7 @@ import { Numeral } from '@/ui/Numeral';
 import { Core } from '@/ui/core/Core';
 import type { Rank } from '@/ui/core/forms';
 import { haptics } from '@/ui/haptics';
+import { sound } from '@/ui/sound';
 import { useNow } from '@/ui/useNow';
 import { getDatabase } from '@/data/db/singleton';
 import { loadQuestDetail, remainingMs, timerFraction, type BoardQuest } from '@/services/gamePlan';
@@ -121,8 +122,13 @@ export default function QuestScreen() {
     if (!detail) return;
     const result = completeQuest(db, detail.id);
     if (result.ok) {
-      if (result.wasBoss) haptics.bigMoment();
-      else haptics.questComplete();
+      if (result.wasBoss) {
+        haptics.bigMoment();
+        sound.bigMoment();
+      } else {
+        haptics.questComplete();
+        sound.questComplete();
+      }
       setJustFinished(result.line);
       reload();
     }

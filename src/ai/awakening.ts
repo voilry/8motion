@@ -17,16 +17,12 @@ import { ProgressRepo } from '../data/repositories/progress';
 import { StatsRepo, CodexRepo } from '../data/repositories/world';
 import { PlansRepo } from '../data/repositories/plans';
 import { AiRunsRepo } from '../data/repositories/system';
-import { appDayOf, addLocalDays } from '../engine/clock';
+import { appDayOf, addLocalDays, assertLocalDate } from '../engine/clock';
+import { readDayBoundary } from '../services/appSettings';
 import { stablePrefix } from './prompts/frozen';
 import { buildSnapshot } from './prompts/snapshot';
 import { buildUserMessage } from './prompts/user';
-import {
-  runAgent,
-  type AgentRunResult,
-  type ChatClient,
-  type ToolDefinition,
-} from './agent/loop';
+import { runAgent, type AgentRunResult, type ChatClient, type ToolDefinition } from './agent/loop';
 import {
   createMemoryToolContext,
   read_file,
@@ -44,7 +40,7 @@ import { acquireRunLock } from './runLock';
 import { deterministicId } from '../engine/rng';
 import { logger } from '../services/logger';
 import type { ChatUsage } from './provider/types';
-import type { Mode, Persona, Plan } from '../engine/types';
+import type { LocalDate, Mode, Persona, Plan } from '../engine/types';
 
 export interface AwakeningInput {
   /** Raw assessment answers (prompt -> answer), in order. */
@@ -63,6 +59,8 @@ export interface AwakeningDeps {
   input: AwakeningInput;
   now?: Date;
   boundaryHour?: number;
+  /** Exact plan dates (one or two). Defaults to tomorrow only. */
+  forDates?: LocalDate[];
   seed?: string;
   maxRetries?: number;
 }
@@ -125,7 +123,11 @@ const memoryToolSpecs = (): ToolDefinition[] => [
       required: ['path'],
     },
     handler: async (args, ctx) =>
-      read_file(ctx['memory'] as MemoryToolContext, args.path as string, args.heading as string | undefined),
+      read_file(
+        ctx['memory'] as MemoryToolContext,
+        args.path as string,
+        args.heading as string | undefined,
+      ),
   },
   {
     name: 'search_memory',
@@ -136,7 +138,11 @@ const memoryToolSpecs = (): ToolDefinition[] => [
       required: ['query'],
     },
     handler: async (args, ctx) =>
-      search_memory(ctx['memory'] as MemoryToolContext, args.query as string, (args.limit as number) ?? 5),
+      search_memory(
+        ctx['memory'] as MemoryToolContext,
+        args.query as string,
+        (args.limit as number) ?? 5,
+      ),
   },
 ];
 
@@ -152,15 +158,28 @@ function renderStatsFile(stats: Array<z.infer<typeof statProposal>>, date: strin
 
 export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult> {
   const now = deps.now ?? new Date();
-  const today = appDayOf(now, deps.boundaryHour ?? 4);
-  const tomorrow = addLocalDays(today, 1);
   const db = deps.db;
+  const today = appDayOf(now, deps.boundaryHour ?? readDayBoundary(db));
+  const forDates = deps.forDates ? [...deps.forDates] : [addLocalDays(today, 1)];
+  if (forDates.length < 1 || forDates.length > 2) {
+    throw new Error('Awakening forDates must contain exactly one or two local dates.');
+  }
+  if (new Set(forDates).size !== forDates.length) {
+    throw new Error('Awakening forDates must not repeat a date.');
+  }
+  for (const date of forDates) assertLocalDate(date);
   const { input } = deps;
   const runs = new AiRunsRepo(db);
 
   const lock = acquireRunLock(db, 'awakening', now.getTime());
   if (!lock.acquired) {
-    return { status: 'already_running', runId: null, statsCreated: [], setCreated: null, tokens: zeroUsage() };
+    return {
+      status: 'already_running',
+      runId: null,
+      statsCreated: [],
+      setCreated: null,
+      tokens: zeroUsage(),
+    };
   }
   const runId = lock.runId!;
 
@@ -187,7 +206,7 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
   try {
     const progress = new ProgressRepo(db).get();
     const snapshot = buildSnapshot({
-      progress,
+      progress: { ...progress, mode: input.mode, persona: input.persona },
       wallet: { xp: 0, gold: 0, keys: 0, shards: 0 },
       day: null,
     });
@@ -196,14 +215,16 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
       .join('\n\n');
     const task =
       `The user is waking to the System for the first time (${today}). ` +
-      `Mode: ${input.mode}. Persona: ${input.persona}. Goals they named: ${input.goals.join('; ') || 'none given'}.\n\n` +
+      `Mode: ${input.mode}. Persona: ${input.persona}. Goals they named: ${input.goals.join('; ') || 'none given'}.\n` +
+      `Plan dates: ${forDates.join(', ')}\n\n` +
       `Assessment answers:\n${answersText}\n\n` +
       (input.letter ? `Their letter:\n${input.letter}\n\n` : 'No letter was written.\n\n') +
       `Produce, in one submit_awakening call: a distilled profile (markdown, evidence-based, no fluff), ` +
       `a needs map (3-7 areas; weights sum to ~1; low confidence unless earned), exactly three starter stats ` +
       `with declared evidence, a first codex set (theme fitted to this person; 6-12 items; at least two deterministic ` +
-      `sources (streak/boss/milestone/achievement); legendaries only from deterministic sources), and the first day plan ` +
-      `for ${tomorrow} (source will be recorded as ai; keep it small and certain — this plan must succeed).`;
+      `sources (streak/boss/milestone/achievement); legendaries only from deterministic sources), and the first plan ` +
+      `for exactly the Plan dates above. Set plan.forDates to those dates in the same order, plan.mode and plan.persona ` +
+      `to the selected values, and plan.source to ai or mock. Keep it small and certain — this plan must succeed.`;
 
     const systemPrompt = stablePrefix(input.persona, input.mode);
     const userMessage = buildUserMessage({ task, map: '(first run — memory is empty)', snapshot });
@@ -238,7 +259,12 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
           validateTerminal: (args) => {
             const parsed = awakeningPayloadSchema.safeParse(args);
             if (!parsed.success) {
-              return { ok: false, errors: parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) };
+              return {
+                ok: false,
+                errors: parsed.error.issues
+                  .slice(0, 10)
+                  .map((i) => `${i.path.join('.')}: ${i.message}`),
+              };
             }
             const p = parsed.data;
             const errors: string[] = [];
@@ -258,10 +284,27 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
             errors.push(...setCheck.issues);
             const planParsed = parsePlan(p.plan);
             if (!planParsed.success) {
-              errors.push(...planParsed.issues.slice(0, 10).map((i) => `plan.${i.path}: ${i.message}`));
+              errors.push(
+                ...planParsed.issues.slice(0, 10).map((i) => `plan.${i.path}: ${i.message}`),
+              );
             } else {
-              const checked = validatePlan(planParsed.plan, { restedYesterday: true });
-              errors.push(...checked.issues.slice(0, 10).map((i) => `plan ${i.code} ${i.path}: ${i.message}`));
+              const submitted = planParsed.plan;
+              if (submitted.forDates.join(',') !== forDates.join(',')) {
+                errors.push(`plan.forDates must be exactly ${forDates.join(', ')}`);
+              }
+              if (submitted.mode !== input.mode) {
+                errors.push(`plan.mode must be ${input.mode}`);
+              }
+              if (submitted.persona !== input.persona) {
+                errors.push(`plan.persona must be ${input.persona}`);
+              }
+              if (submitted.source !== 'ai' && submitted.source !== 'mock') {
+                errors.push('plan.source must be ai or mock');
+              }
+              const checked = validatePlan(submitted, { restedYesterday: true });
+              errors.push(
+                ...checked.issues.slice(0, 10).map((i) => `plan ${i.code} ${i.path}: ${i.message}`),
+              );
             }
             return errors.length ? { ok: false, errors } : { ok: true };
           },
@@ -284,7 +327,8 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
         break;
       }
       if (result.status === 'step_limit') {
-        feedback = 'You stopped at the step limit without calling submit_awakening. Decide sooner and submit.';
+        feedback =
+          'You stopped at the step limit without calling submit_awakening. Decide sooner and submit.';
         lastError = 'step limit reached';
         continue;
       }
@@ -293,11 +337,21 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
     }
 
     if (!payload || !plan) {
-      const fallback = generateFallbackPlan(null, { forDates: [tomorrow], now: now.getTime(), seed: deps.seed });
+      const fallback = generateFallbackPlan(null, {
+        forDates,
+        now: now.getTime(),
+        seed: deps.seed,
+        mode: input.mode,
+        persona: input.persona,
+      });
       const compiled = compilePlan(fallback, { now: now.getTime(), seed: deps.seed });
       new PlansRepo(db).insertCompiled(fallback, compiled);
       logger.warn('awakening', 'awakening failed; fallback plan stored', { lastError, runId });
-      await appendDecision(deps.fs, `Awakening fell back to a generic first day (${lastError || 'validation failed'})`, runId).catch(() => undefined);
+      await appendDecision(
+        deps.fs,
+        `Awakening fell back to a generic first day (${lastError || 'validation failed'})`,
+        runId,
+      ).catch(() => undefined);
       return finish('fallback', fallback.planId, [], null, lastError);
     }
 
@@ -314,10 +368,7 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
       'user/goals.md',
       `<!-- description: The goals the user named at onboarding and since. -->\n# Goals\n\n${goalsList}\n`,
     );
-    await deps.fs.write(
-      'world/stats.md',
-      renderStatsFile(payload.stats, today),
-    );
+    await deps.fs.write('world/stats.md', renderStatsFile(payload.stats, today));
 
     // 2) SQLite in one transaction: stats + codex set + plan.
     const setId = deterministicId('set', runId, payload.set.name);
@@ -326,11 +377,22 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
       const stats = new StatsRepo(db);
       for (const s of payload!.stats) {
         const id = deterministicId('stat', runId, s.name);
-        stats.create({ id, name: s.name.trim(), description: s.description.trim(), evidence: s.evidence });
+        stats.create({
+          id,
+          name: s.name.trim(),
+          description: s.description.trim(),
+          evidence: s.evidence,
+        });
         statIds.push(s.name.trim());
       }
       const codex = new CodexRepo(db);
-      codex.createSet({ id: setId, name: payload!.set.name, theme: payload!.set.theme, size: payload!.set.items.length, state: 'active' });
+      codex.createSet({
+        id: setId,
+        name: payload!.set.name,
+        theme: payload!.set.theme,
+        size: payload!.set.items.length,
+        state: 'active',
+      });
       payload!.set.items.forEach((item, i) => {
         codex.addItem({
           id: deterministicId('codex', runId, String(i), item.name),
@@ -357,9 +419,11 @@ export async function runAwakening(deps: AwakeningDeps): Promise<AwakeningResult
     logger.error('awakening', 'crashed', { error: message, runId });
     try {
       const fallback = generateFallbackPlan(null, {
-        forDates: [tomorrow],
+        forDates,
         now: now.getTime(),
         seed: deps.seed,
+        mode: input.mode,
+        persona: input.persona,
       });
       const compiled = compilePlan(fallback, { now: now.getTime(), seed: deps.seed });
       new PlansRepo(db).insertCompiled(fallback, compiled);

@@ -140,13 +140,23 @@ export const SAFETY = {
 
 export const TAPER = {
   /** gameyWeight by world phase (11.8). */
-  gameyWeight: { awakening: 1.0, calibration: 1.0, growth: 0.8, plateau: 0.6, maintenance: 0.4 } as const,
+  gameyWeight: {
+    awakening: 1.0,
+    calibration: 1.0,
+    growth: 0.8,
+    plateau: 0.6,
+    maintenance: 0.4,
+  } as const,
 } as const;
 
 export const DEFAULTS = {
   dayBoundaryHour: 4,
   planLengthDays: 1 as 1 | 2,
   planLengthOptions: [1, 2] as const,
+  completeDayTime: '21:30',
+  morningRevealTime: '07:00',
+  quietHours: { start: '22:00', end: '07:00' },
+  autoRun: true,
   mode: 'standard' as const,
   persona: 'default' as const,
   haptics: true,

@@ -5,10 +5,16 @@
  * app is playable on this without a network or API key. Determinism matters:
  * same (dates, mode, persona, seed) → identical plan.
  */
-import type { Mode, Persona, Plan, PlannedQuest, PlannedQuest as Quest } from '../../engine/types';
+import type {
+  LocalDate,
+  Mode,
+  Persona,
+  Plan,
+  PlannedQuest,
+  PlannedQuest as Quest,
+} from '../../engine/types';
 import { MODES } from '../../engine/constants';
 import { rngFromString, deterministicId } from '../../engine/rng';
-import type { LocalDate } from '../../engine/types';
 
 export interface MockPlanOptions {
   forDates: LocalDate[];
@@ -125,6 +131,27 @@ export function generateMockPlan(options: MockPlanOptions): Plan {
   const { forDates, mode, persona } = options;
   if (forDates.length === 0) throw new Error('forDates must not be empty');
   const seed = options.seed ?? `${forDates.join(',')}:${mode}:${persona}`;
+  if (forDates.length > 1) {
+    // Generate a fresh script for each date, then scope every runtime item to
+    // its day. Local keys may repeat across days; compiler ids include the day.
+    const daily = forDates.map((date) =>
+      generateMockPlan({ ...options, forDates: [date], seed: `${seed}:${date}` }),
+    );
+    const first = daily[0]!;
+    return {
+      ...first,
+      planId: deterministicId('plan', seed),
+      forDates,
+      generatedAt: options.now ?? Date.now(),
+      dungeons: daily.flatMap((p) =>
+        p.dungeons.map((d) => ({ ...d, day: p.forDates[0]! })),
+      ),
+      quests: daily.flatMap((p) => p.quests.map((q) => ({ ...q, day: p.forDates[0]! }))),
+      sealed: daily.flatMap((p) => p.sealed.map((ev) => ({ ...ev, day: p.forDates[0]! }))),
+      questions: daily.flatMap((p) => p.questions.map((q) => ({ ...q, day: p.forDates[0]! }))),
+      memoryNotes: [`Plan for ${forDates.join(' and ')} built from the mock planner.`],
+    };
+  }
   const rand = rngFromString(seed);
   const stakesCap = MODES.stakesCap[mode];
   const [pFloor, pFloor2, pBoss, pSetup] = MODE_P[mode];

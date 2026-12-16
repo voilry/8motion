@@ -52,8 +52,15 @@ const leafQuestState = z.object({
   leaf: z.literal('quest_state'),
   questId: z.string().min(1),
   state: z.enum([
-    'sealed', 'offered', 'accepted', 'in_progress',
-    'completed', 'partial', 'declined', 'expired', 'rerolled',
+    'sealed',
+    'offered',
+    'accepted',
+    'in_progress',
+    'completed',
+    'partial',
+    'declined',
+    'expired',
+    'rerolled',
   ]),
 });
 const leafFloorsDoneBefore = z.object({
@@ -62,7 +69,10 @@ const leafFloorsDoneBefore = z.object({
 });
 const leafStreakGte = z.object({ leaf: z.literal('streak_gte'), n: z.number().int().min(0) });
 const leafDayTypeIs = z.object({ leaf: z.literal('day_type_is'), dayType: dayTypeSchema });
-const leafIdleMinutesGte = z.object({ leaf: z.literal('idle_minutes_gte'), n: z.number().int().min(1) });
+const leafIdleMinutesGte = z.object({
+  leaf: z.literal('idle_minutes_gte'),
+  n: z.number().int().min(1),
+});
 const leafUserStateIn = z.object({
   leaf: z.literal('user_state_in'),
   states: z.array(userStateSchema).min(1),
@@ -70,7 +80,11 @@ const leafUserStateIn = z.object({
 const leafScrollMinutesGte = z.object({
   leaf: z.literal('scroll_minutes_gte'),
   n: z.number().min(0),
-  windowMin: z.number().int().min(1).max(24 * 60),
+  windowMin: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60),
   categories: z.array(z.string().min(1)).min(1),
 });
 const leafCompletedCountGte = z.object({
@@ -123,10 +137,9 @@ export const questTimerSchema = z
       atClockTime: localTimeSchema.optional(),
     }),
   ])
-  .refine(
-    (t) => t.type !== 'finish_by' || t.minutes !== undefined || t.atClockTime !== undefined,
-    { message: 'finish_by requires minutes or atClockTime' },
-  );
+  .refine((t) => t.type !== 'finish_by' || t.minutes !== undefined || t.atClockTime !== undefined, {
+    message: 'finish_by requires minutes or atClockTime',
+  });
 
 export const verificationSchema = z.object({
   kind: z.enum(['self', 'usage', 'health']),
@@ -154,6 +167,7 @@ export const replyLinesSchema = z.object({
 
 export const plannedQuestSchema = z.object({
   key: keyString,
+  day: localDateSchema.optional(),
   kind: z.enum(['normal', 'boss', 'hidden', 'interrupt', 'setup']),
   title: shortString(40),
   objective: shortString(140),
@@ -178,6 +192,7 @@ export const plannedQuestSchema = z.object({
 
 export const dungeonSchema = z.object({
   key: keyString,
+  day: localDateSchema.optional(),
   name: shortString(60),
   rank: rankSchema,
   theme: shortString(120),
@@ -193,6 +208,7 @@ export const dungeonSchema = z.object({
 
 export const sealedEventSchema = z.object({
   id: keyString,
+  day: localDateSchema.optional(),
   type: z.enum(['hidden_quest', 'interrupt', 'random_event', 'question']),
   payloadRef: z.string().min(1).max(64),
   condition: conditionSchema,
@@ -216,6 +232,7 @@ export const ruleSchema = z.object({
 export const questionCardSchema = z
   .object({
     key: keyString,
+    day: localDateSchema.optional(),
     type: z.enum(['single', 'multi', 'slider', 'ranking', 'text']),
     prompt: shortString(200),
     options: z.array(z.string().min(1).max(80)).max(10).optional(),
@@ -225,7 +242,10 @@ export const questionCardSchema = z
     reason: shortString(200),
   })
   .refine(
-    (q) => (q.type === 'single' || q.type === 'multi' || q.type === 'ranking') ? (q.options?.length ?? 0) >= 2 : true,
+    (q) =>
+      q.type === 'single' || q.type === 'multi' || q.type === 'ranking'
+        ? (q.options?.length ?? 0) >= 2
+        : true,
     { message: 'single/multi/ranking questions need at least 2 options' },
   );
 
@@ -293,29 +313,45 @@ export const dayLinesSchema = z.object({
 
 // --- Root ----------------------------------------------------------------------
 
-export const planSchema = z.object({
-  version: z.literal(1),
-  planId: z.string().min(8).max(64),
-  forDates: z.array(localDateSchema).min(1).max(2),
-  generatedAt: z.number().int().positive(),
-  source: z.enum(['ai', 'fallback', 'mock']),
-  mode: modeSchema,
-  persona: personaSchema,
-  dayType: dayTypeSchema,
-  focusNeed: shortString(80).optional(),
-  dungeons: z.array(dungeonSchema).max(2),
-  quests: z.array(plannedQuestSchema),
-  sealed: z.array(sealedEventSchema),
-  rules: z.array(ruleSchema),
-  questions: z.array(questionCardSchema),
-  lines: dayLinesSchema,
-  gateTheme: shortString(80).optional(),
-  marketStock: z.array(marketItemSchema).max(12).optional(),
-  worldChanges: z.array(worldChangeSchema).max(4).optional(),
-  wakeTriggers: z.array(wakeTriggerSchema).max(4).optional(),
-  predictedCompletion: z.number().min(0).max(1),
-  memoryNotes: z.array(shortString(280)).max(2),
-});
+export const planSchema = z
+  .object({
+    version: z.literal(1),
+    planId: z.string().min(8).max(64),
+    forDates: z.array(localDateSchema).min(1).max(2),
+    generatedAt: z.number().int().positive(),
+    source: z.enum(['ai', 'fallback', 'mock']),
+    mode: modeSchema,
+    persona: personaSchema,
+    dayType: dayTypeSchema,
+    focusNeed: shortString(80).optional(),
+    dungeons: z.array(dungeonSchema).max(2),
+    quests: z.array(plannedQuestSchema),
+    sealed: z.array(sealedEventSchema),
+    rules: z.array(ruleSchema),
+    questions: z.array(questionCardSchema),
+    lines: dayLinesSchema,
+    gateTheme: shortString(80).optional(),
+    marketStock: z.array(marketItemSchema).max(12).optional(),
+    worldChanges: z.array(worldChangeSchema).max(4).optional(),
+    wakeTriggers: z.array(wakeTriggerSchema).max(4).optional(),
+    predictedCompletion: z.number().min(0).max(1),
+    memoryNotes: z.array(shortString(280)).max(2),
+  })
+  .superRefine((plan, ctx) => {
+    const checkDay = (day: string | undefined, path: (string | number)[]) => {
+      if (day && !plan.forDates.includes(day)) {
+        ctx.addIssue({
+          code: 'custom',
+          path,
+          message: `day must be one of ${plan.forDates.join(', ')}`,
+        });
+      }
+    };
+    plan.dungeons.forEach((d, i) => checkDay(d.day, ['dungeons', i, 'day']));
+    plan.quests.forEach((q, i) => checkDay(q.day, ['quests', i, 'day']));
+    plan.sealed.forEach((ev, i) => checkDay(ev.day, ['sealed', i, 'day']));
+    plan.questions.forEach((q, i) => checkDay(q.day, ['questions', i, 'day']));
+  });
 
 /** JSON Schema for the AI's structured-output contract (one source of truth). */
 export function planJsonSchema(): Record<string, unknown> {
@@ -323,8 +359,7 @@ export function planJsonSchema(): Record<string, unknown> {
 }
 
 export type PlanParseResult =
-  | { success: true; plan: Plan }
-  | { success: false; issues: { path: string; message: string }[] };
+  { success: true; plan: Plan } | { success: false; issues: { path: string; message: string }[] };
 
 export function parsePlan(data: unknown): PlanParseResult {
   const result = planSchema.safeParse(data);

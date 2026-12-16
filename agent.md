@@ -242,13 +242,23 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `docs/plan.md` | Concept doc (renamed from `Plan.md`) | provided |
 | `docs/design.md` | Design guide (renamed from `Design.md`) | provided |
 | `docs/RELEASING.md` | Keystore, secrets, release verification guide | done (T0.10) |
-| `app.config.ts` | Dynamic Expo config (android-only, minSdk 26, cleartext off, arm v7+v8a, R8, versionCode from env) | done (T0.5) |
-| `app/_layout.tsx` | Root layout: boot sequence, splash, notification handler, sealed Notice queue, boot-aware routing, error screen | done (T5.1) |
+| `app.config.ts` | Dynamic Expo config (android-only, minSdk 26, cleartext off, arm v7+v8a, R8, versionCode from env, expo-audio) | done (T0.5, T6.9) |
+| `app/_layout.tsx` | Root layout: boot sequence, splash, notification handler honoring the shared setting, sealed Notice queue, boot-aware routing, error screen | done (T5.1, T6) |
 | `app/(tabs)/_layout.tsx` | Four tabs behind the custom Dock (`navigateToTab`) | done (T5.2) |
 | `app/(tabs)/index.tsx` | Space: Core, System line, one primary action, swipe-up to Today | done (T5.3) |
 | `app/(tabs)/today.tsx` | Today: dungeon floors from live quest state, close-day entry | done (T5.4) |
 | `app/(tabs)/vault.tsx` | Vault: real wallet balances (Codex/Gates/Market land in Phase 7) | done (T5.2) |
-| `app/(tabs)/you.tsx` | You: Core, level/rank/streak/mode/persona (stats/titles land in Phase 7) | done (T5.2) |
+| `app/(tabs)/you/index.tsx` | You: Core, level/rank/streak/mode/persona | done (T5.2) |
+| `app/(tabs)/you/_layout.tsx` | Headerless nested You stack | done (T6.9) |
+| `app/(tabs)/you/settings.tsx` | Plain grouped Settings list with export | done (T6.9 UI) |
+| `app/(tabs)/you/{letter,goals,mode,persona,schedule,signals,overrides,provider,reset}.tsx` | Editable profile, mode/persona lock-in UI, schedule validation, signal toggles, override controls, AI provider/test/clear, destructive reset | done (T6.9 code; device QA pending) |
+| `app/awakening.tsx`, `src/features/awakening/*` | Resumable one-focus awakening, assessment, letter, goals, mode/persona, permission scenes, schedule and finalization | done (T6.1–T6.4, T6.7; T6.5 device/native pending) |
+| `src/features/questions/QuestionCard.tsx` | Accessible five-type question sheet (single/multi/ranking/slider/text) | done (T6.8) |
+| `src/features/questions/QuestionHost.tsx` | Space-only polling host; never shows over a running quest | done (T6.8) |
+| `src/features/settings/SettingsKit.tsx`, `boolSetting.ts` | Shared grouped settings rows/toggles and persisted Sound/haptics/signal settings | done (T6.9) |
+| `assets/sounds/*.wav` | 10–120 KB generated tap completion and big-moment cues | done (T6.9) |
+| `src/ui/feedbackPreferences.ts` | Native-free haptics/sound switches shared by hydration and settings | done (T6.9) |
+| `src/ui/sound.ts` | `expo-audio` cue player used for quest completion and big moments | done (T6.9; device QA pending) |
 | `app/quest/[questId].tsx` | Full-screen quest: timestamp timer, Core fill, chips, two-minute version, stored reply | done (T5.5) |
 | `app/complete-day.tsx` | Complete Day ceremony, debrief, post-close planning + reveal routing | done (T5.8) |
 | `app/return.tsx` | Return after missed days, leads into Complete Day | done (T5.9) |
@@ -311,7 +321,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/engine/index.ts` | Engine barrel export | done (T2.21) |
 | `src/engine/simulation.test.ts` | 14-day scripted simulation (streaks, gap, penalties, ledger) | done (T2.21) |
 | `src/data/db/driver.ts` | SqlDatabase interface, `applyPragmas` (WAL, foreign keys), `withTransaction` (nesting-aware) | done (T3.1) |
-| `src/data/db/migrations.ts` | Migration 001: full §8.1 schema + indexes | done (T3.2) |
+| `src/data/db/migrations.ts` | Migrations 001 (full §8.1 schema) and 002 (day-scoped runtime rows + question slider bounds) | done (T3.2, Phase 6) |
 | `src/data/db/migrate.ts` | Runner: `user_version`, idempotent, transactional | done (T3.1) |
 | `src/data/db/expoSqlite.ts` | App driver on `expo-sqlite` sync API | done (T3.1) |
 | `src/data/db/singleton.ts` | App-wide `getDatabase()`: open + pragmas + migrate once | done (T3.1) |
@@ -327,7 +337,17 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/services/closeDay.ts` | The single payout path: engine closeDay + atomic transaction, idempotent, sealed-aware tally | done (T5.8) |
 | `src/services/sealedEvents.ts` | Sealed-event evaluation + `subscribeSealedEvents` pub/sub for reveal announcements | done (T5.7) |
 | `src/services/planning.ts` | `ensureTodayPlan` / `generatePlan` (never replans a date that already has one) | done (T5.3, T5.8) |
-| `src/services/provider.ts` | Configured provider: mock by default, live via ApiKeyStore with mock fallback | done (T4.1, Phase 5) |
+| `src/services/provider.ts` | Configured provider: mock by default, live via ApiKeyStore with mock fallback | done (T4.1, T6.9 settings) |
+| `src/services/appSettings.ts`, `appSettings.test.ts` | Typed schedule, plan length, mode/persona lock-in, app-day helper; progress and settings kept in sync | done (T6.4, T6.6) |
+| `src/services/onboarding.ts`, `onboarding.test.ts` | Resumable awakening draft, legacy/fresh detection, idempotent finalization and letter archive handoff | done (T6.1, T6.3, T6.7) |
+| `src/services/permissions.ts`, `permissions.test.ts` | Honest permission state machine with persistent skip/recheck; no fake native grants | done (T6.5, native grants pending Phase 8) |
+| `src/services/permissionAdapters.ts` | Expo notification adapter; usage/battery/health routes open system screens until Phase 8 native APIs exist | done (T6.5, partial) |
+| `src/services/providerSettings.ts`, `providerSettings.test.ts` | Mock/live key/keystore-only config, connection test, live-ready status | done (T6.9) |
+| `src/services/profile.ts`, `profile.test.ts` | Read/write up to two goals and verbatim/archived letter | done (T6.3, T6.9) |
+| `src/services/questions.ts`, `questions.test.ts` | Question eligibility, daily budget, sealed gating, answer validation and answered/skipped events | done (T6.8) |
+| `src/services/overrides.ts`, `overrides.test.ts` | Sick/travel/exams/leave-me-alone activation, expiry, quest shrink and penalty suppression | done (T6.10) |
+| `src/services/dataPortability.ts`, `dataPortability.test.ts` | JSON export of tables/memory without key material; reset with provider settings preserved | done (T6.9) |
+| `src/services/multiDayPlan.test.ts` | Two-day plan independence through persistence, board and close-day behavior | done (Phase 6) |
 | `src/services/dayStats.ts` | `openedDayCount` read-model for the Day-N caption | done (T5.3) |
 | `src/services/gamePlan.test.ts`, `closeDay.test.ts`, `sealedEvents.test.ts`, `planning.test.ts` | Board/floor/timer, payout idempotency, active-day/random reveal, post-close date suites (17 tests) | done (Phase 5) |
 | `src/services/logger.ts` | In-memory ring buffer, redaction before store/export, no disk | done (T3.12) |
@@ -340,6 +360,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ai/memory/budgets.ts` | Per-file token budgets (chars/4), compact-first error | done (T3.9) |
 | `src/ai/memory/sections.ts` | Section reads, `replace_section`/`append_section`, budget + header enforcement, core/ read-only | done (T3.9) |
 | `src/ai/memory/tools.ts` | AI tools: read_file / write_patch / search_memory / log_decision; read-before-write gating | done (T3.10) |
+| `src/ai/memory/letters.ts` | Verbatim letter store and hash-named dated archives | done (T6.3) |
 | `src/ai/memory/decisions.ts` | Rolling ops/decisions.log (last 30) | done (T3.11) |
 | `src/ai/memory/archive.ts` | `quests/archive/YYYY-MM-DD.json` day digests | done (T3.11) |
 | `src/state/*Store.ts`, `src/state/hydrate.ts` | zustand stores (progress, wallet, day, plan, settings) + `hydrateFromDatabase` boot path | done (T3.13) |
@@ -350,13 +371,13 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ai/digest.ts` | Day digest builder; usage/health only when opted in; category allowlist — raw package names impossible by construction | done (T4.3) |
 | `src/ai/agent/loop.ts` | Tool-calling loop: 12-step cap, tool errors fed back, terminal-tool validation, step/token accounting | done (T4.4) |
 | `src/ai/runLock.ts` | Cross-process AI run lock via `ai_runs` (stale-run reclamation at 30 min) | done (T4.10) |
-| `src/ai/nightly.ts` | Nightly orchestrator: lock → prompt → agent → validate → persist (fallback on failure), reveal mode, ai_runs bookkeeping | done (T4.5) |
-| `src/ai/awakening.ts` | Awakening orchestrator: validated payload (profile, needs map, 3 stats, codex set, first plan), fallback path | done (T4.6) |
+| `src/ai/nightly.ts` | Nightly orchestrator: lock → prompt → agent → validate → persist (fallback on failure), reveal mode, ai_runs bookkeeping; respects 1–2 day setting and scoped day content | done (T4.5, T6.6) |
+| `src/ai/awakening.ts` | Awakening orchestrator: validated payload (profile, needs map, 3 stats, codex set, first plan), forDates, hard binding to selected mode/persona/source, fallback path | done (T4.6, T6.7) |
 | `src/ai/weekly.ts` | Weekly review: patterns compaction (budget-enforced), needs-map retune, ≤1 stat/week, evidence-verified titles | done (T4.7) |
 | `src/ai/amend.ts` | Mid-day amendment: cheap-model ops (shrink/swap/drop/rescope) bounded by code, budget of 2 wakes/day | done (T4.8, T2.15) |
 | `src/engine/amend.ts` | Amendment op schema + hard bounds (3 ops, boss undroppable, effort/intensity only shrink, swap safety scan) | done (T4.8) |
 | `src/ai/needsMap.ts` | Shared needs-map schema, weight validation, markdown rendering | done (T4.6/4.7) |
-| `src/ai/mock/mockPlanner.ts` | Deterministic seeded mock planner; 1000-seed property test passes validator | done (T4.9) |
+| `src/ai/mock/mockPlanner.ts` | Deterministic seeded mock planner; 1000-seed property test passes validator; emits scoped two-day plans | done (T4.9, T6.6) |
 | `src/ai/mock/mockProvider.ts` | ChatClient that plays the provider for the whole app offline | done (T4.9) |
 | `src/ai/mock/fakeProvider.ts` | Scripted fake provider for tests (shared) | done (T4.9) |
 | `scripts/simulate-days.ts` | Headless 14-day simulation: nightly runs, scripted outcomes, a gap, metrics report | done (T4.11) |
@@ -367,10 +388,10 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `assets/notification-icon.png` | White Core glyph for notification icon | done (T0.5) |
 | `assets/splash-icon.png` | Splash image (Core on space via config) | done (T0.1) |
 | `.gitignore` | Ignores node_modules, .expo, /android, /ios, keys, .env | done (T0.6) |
-| `package.json` / `package-lock.json` | Deps and scripts (typecheck, lint, check:design, test, verify) | done (T0.1, T0.3, T0.4) |
+| `package.json` / `package-lock.json` | Deps and scripts (typecheck, lint, check:design, test, verify; expo-audio/expo-sharing for T6.9) | done (T0.1, T0.3, T0.4, T6.9) |
 | `tsconfig.json` | Strict TS, `@/*` -> `src/*`, explicit types node+jest | done (T0.4) |
 | `babel.config.js` | babel-preset-expo (needed by jest) | done (T0.4) |
-| `metro.config.js` | Default + `.onnx`/`.txt` asset extensions | done (T0.4) |
+| `metro.config.js` | Default + `.onnx`/`.txt`/`.wav` asset extensions | done (T0.4, T6.9) |
 | `eslint.config.js` | Flat config; bans RN/Expo imports in `src/engine/**` | done (T0.4) |
 | `jest.config.js` | Two projects: `engine` (node env) and `app` (jest-expo + `react-native-reanimated/jest/resolver`) | done (T0.4, updated T1.8) |
 | `prettier` (`.prettierrc.json`) | singleQuote, trailingComma all, printWidth 100 | done (T0.4) |
@@ -1083,16 +1104,16 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 6: Awakening, question cards, settings
 
-- [ ] **T6.1 Awakening framework:** one focus per scene, Core forming as progress, no step dots. **Done when:** scenes advance and are resumable after process death.
-- [ ] **T6.2 Assessment scenes:** about five fixed cryptic prompts (the System awakening the user), answered by large pills or short text. **Done when:** answers are stored for the awakening run.
-- [ ] **T6.3 The letter page:** full-screen bone page, ink text, ember caret, no ruled lines; stored verbatim to the archive. **Done when:** survives backgrounding with no loss.
-- [ ] **T6.4 Mode and persona choice** with the lock-in rule shown in plain words and persona preview lines. **Done when:** selections persist and the lock timestamp is set for Hard and No Mercy.
-- [ ] **T6.5 Permission unlock scenes** (usage "Sight", battery "Awake", notifications, Health) with the permission state machines and a skip path; re-check on resume. **Done when:** each path works when granted, denied and skipped.
-- [ ] **T6.6 Schedule setup:** Complete Day time, plan length (1 or 2), morning reveal time, day boundary, quiet hours, auto-run. **Done when:** settings persist and drive the engine.
-- [ ] **T6.7 Awakening finalization:** run the awakening orchestrator (live or mock), planning pulse, fallback if offline, then the first plan reveal. **Done when:** a new user reaches a valid first plan in every provider state.
-- [ ] **T6.8 Question card sheet** (design.md 13.6 and 15.13) with five input types, one-tap answering, quiet Skip, answers recorded and queued for the next run. **Done when:** each type works and never covers a running quest.
-- [ ] **T6.9 Settings screens** (design.md 15.14): letter edit, goals, mode (lock-in respected), persona, plan length, times, auto-run, signal toggles, overrides, AI provider (base URL, model, key, test connection, mock or live), sound and haptics, export data, reset progress. **Done when:** every setting changes real behavior.
-- [ ] **T6.10 Override runtime effects** (sick, travel, exams, leave me alone) per 9.5. **Done when:** penalties suspended, interrupts off, plan shrunk, Core resting.
+- [x] **T6.1 Awakening framework:** one focus per scene, Core forming as progress, no step dots. **Done when:** scenes advance and are resumable after process death. — `/awakening` + `src/features/awakening`: 16-scene adaptive draft, Core grows by scene, answers/choices save before advance, simulated-kill resume covered by the app test; device QA pending (Q6).
+- [x] **T6.2 Assessment scenes:** about five fixed cryptic prompts (the System awakening the user), answered by large pills or short text. **Done when:** answers are stored for the awakening run. — Five fixed prompts; large pills/multiline inputs; `awakening_draft` persists answers verbatim and tests resume the exact scene.
+- [x] **T6.3 The letter page:** full-screen bone page, ink text, ember caret, no ruled lines; stored verbatim to the archive. **Done when:** survives backgrounding with no loss. — `LetterScene` persists every keystroke; finalization writes `user/letter.md` exactly and archives `user/letters/<date>-<hash>.md`; app and service tests prove verbatim content survives.
+- [x] **T6.4 Mode and persona choice** with the lock-in rule shown in plain words and persona preview lines. **Done when:** selections persist and the lock timestamp is set for Hard and No Mercy. — `changeMode` enforces/Upgrades/locks seven days, notes the rule in plain words, writes `progress`; persona persists and applies to later prompts; UI and service tests cover both.
+- [ ] **T6.5 Permission unlock scenes** (usage "Sight", battery "Awake", notifications, Health) with the permission state machines and a skip path; re-check on resume. **Done when:** each path works when granted, denied and skipped. — UI and service are implemented; notifications are backed by `expo-notifications`, while usage, battery and Health require the Phase 8 native bridge, so their adapters truthfully report `unavailable` and never fake a grant. Device/native grant/deny paths remain unverified.
+- [ ] **T6.6 Schedule setup:** Complete Day time, plan length (1 or 2), morning reveal time, day boundary, quiet hours, auto-run. **Done when:** settings persist and drive the engine. — Persistence, validation and two-day plan generation are implemented and boundary settings drive the app clock; auto-run and Complete Day delivery still need the Phase 8/10 background worker, and the full matrix is not device-verified.
+- [x] **T6.7 Awakening finalization:** run the awakening orchestrator (live or mock), planning pulse, fallback if offline, then the first plan reveal. **Done when:** a new user reaches a valid first plan in every provider state. — Finalization archives the letter, runs live/mock/fallback with validated two-day-capable plans, marks completion once, sets `reveal_pending_date`, and routes to the first plan; live API remains unverified without a key (mock/fallback/retry are tested).
+- [x] **T6.8 Question card sheet** (design.md 13.6 and 15.13) with five input types, one-tap answering, quiet Skip, answers recorded and queued for the next run. **Done when:** each type works and never covers a running quest. — `QuestionHost` polls while Space is visible and `src/services/questions.ts` enforces one/multi/ranking/slider/text validation, two-card daily budget, sealed-question gating, running-quest blocking, pending-only double-tap safety, event-log queuing and close-runner digest integration; app and service tests cover the matrix.
+- [ ] **T6.9 Settings screens** (design.md 15.14): letter edit, goals, mode (lock-in respected), persona, plan length, times, auto-run, signal toggles, overrides, AI provider (base URL, model, key, test connection, mock or live), sound and haptics, export data, reset progress. **Done when:** every setting changes real behavior. — All listed surfaces exist; sound/haptics, notification handler, schedule/plan length/day boundary, overrides, keyboard provider config/test, export/reset and mode/persona are wired. Usage/health signals and auto-run are not executable until Phase 8/10 native work, so the screen says so honestly; remaining device QA is pending.
+- [x] **T6.10 Override runtime effects** (sick, travel, exams, leave me alone) per 9.5. **Done when:** penalties suspended, interrupts off, plan shrunk, Core resting. — `applyOverrideToDate` shrinks today to the least burden/current quest, shutdown widens to sealed events and questions, missed-day cuts are suspended, Space shows Core resting, and settings expose expiry/clear; service tests cover shrink/keep-in-progress/expiry. On-device interrupt delivery remains Phase 8.
 
 ---
 ### Phase 7: Rewards screens (Milestone M2)
@@ -1271,8 +1292,11 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-051 | Sealed quests that never revealed themselves are excluded from the day tally and from `engine.closeDay`; once an event fires they are ordinary floors | The player cannot fail content they were never shown; a hidden boss that stays hidden must not silently drain the day |
 | D-052 | All quest deadline math delegates to the engine's `questDeadline` (`src/engine/quest/machine.ts`): wall-clock (`atClockTime`) deadlines belong to the day the quest was started, so starting late means late/expired, never "due tomorrow". `start_within` quests show no running countdown in M1 (no `offered_at` column yet) | Two hand-rolled deadline implementations had already diverged (a `+24 h` roll made late starts look on time); one canonical function, tested |
 | D-053 | The boot destination is chosen imperatively after boot (`useRootNavigationState` + `router.replace` in a layout effect), not by a static initial route; the Return screen receives the reconcile outcome as string route params | expo-router 58 omits `initialRouteName` from `Stack`, and the target depends on runtime reconcile results, so a static `unstable_settings.anchor` cannot express it |
-
-*(Append new decisions below. Never delete rows.)*
+| D-054 | A two-day plan owns day-scoped runtime rows (`dungeons`, `quests`, `sealed_events`, `question_cards` all carry `local_date`, migrated in 002 and backfilled by extracting the first JSON array date); plan content gains optional `day`, compiler assigns per-date ids only when there is more than one date, and two-day validity enforces per-day content/budgets | A single pooled plan would have leaked day-one state into day two and vice versa |
+| D-055 | Onboarding completion is `meta.onboarding.completed`; a fresh DB with any game/plan/stat rows is marked complete for Phase 5-era installs, and finalization reuses the latest successful/fallback awakening run instead of rerunning it after a crash between plan insert and the marker | A process death after the AI call must not duplicate codex/stats or force the user to onboard twice |
+| D-056 | Permission adapters never fake native access: only OS-granted paths report `granted`; unavailable Phase 8-dependent routes (usage/battery/health) report `unavailable`; notification permission is requested normally; resume rechecks never prompt, and an explicit skip is never overwritten | Permission state must be honest even when native access does not exist yet |
+| D-057 | Export excludes all secure-store values and API keys by construction; reset wipes player/gameplay data and memory but keeps only non-secret AI provider settings | "Export data" and "Reset progress" are data-boundary operations, not a backdoor for keys |
+| D-058 | Haptics/sound/notification preferences are honored at call time and hydrated at boot; usage/health signals remain stored-but-inactive until the Phase 8 collectors exist, and the screen says so | Settings must not fake platform access that has not been implemented |
 
 ---
 
@@ -1302,7 +1326,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 3 | Data and memory | done — 369 tests green (memory tree seeded/verified, repos + atomic transactions, zustand boot hydration); on-device boot check pending | 2026-12-13 |
 | 4 | AI layer | done — 433 tests green; mock planner property-tested (1000 seeds); 14-day headless simulation passes; on-device/live-provider runs pending | 2026-12-13 |
 | 5 | Core loop screens (M1) | code complete (T5.1–T5.11; 458 tests + 14-day headless simulation green). T5.12 in-app 7-day playthrough and per-screen visual QA await an Android device; Vault/You remain minimal until Phase 7 | 2026-12-15 |
-| 6 | Awakening, questions, settings | not started | |
+| 6 | Awakening, questions, settings | code complete (T6.1–T6.4, T6.7, T6.8, T6.10; 502 tests + 14-day headless simulation green). T6.5/T6.6/T6.9 partial: permission/signal/auto-run paths need the Phase 8 native bridge, and per-screen device QA awaits a device/emulator | 2026-12-16 |
 | 7 | Rewards screens (M2) | not started | |
 | 8 | Native and integrations (M3) | not started | |
 | 9 | Embeddings | not started | |
@@ -1310,6 +1334,48 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-16
+Worked on (task ids): T6.1-T6.10 (Phase 6 code complete)
+Done: Awakening flow: route /awakening, resumable 16-scene adaptive draft,
+  Core-forming progress, five fixed assessment prompts, verbatim letter
+  scenes (every keystroke persisted; letter archived verbatim to
+  user/letters/<date>-<hash>.md and user/letter.md), goals, mode/persona
+  with lock-in and preview, permission scenes, schedule scene and
+  finalization: live/mock/fallback awakening run, idempotent completion
+  marker (meta.onboarding.completed) with crash-safe reuse of the latest
+  successful run, reveal_pending_date set before navigation. Question
+  cards: five input types, Space-only prompt surface, sealed-question
+  gating, daily budget, quest-running suppression, answer/skip event
+  logging, close-runner digest integration. Two-day plans are first-class:
+  migration 002 adds local_date to dungeons/quests/sealed_events/
+  question_cards (backfill from plan JSON), the compiler/validator/board/
+  close honor per-day content and budgets. Settings: nested you/ stack with
+  letter/goals/mode/persona/schedule/signals/overrides/provider/export/
+  reset; typed schedule and plan-length settings; sound/haptics wired via
+  expo-audio generated cues and call-time hydration; JSON export without
+  key material; reset preserves provider endpoint settings. Overrides: Core
+  resting state, plan shrink, question/sealed/interrupt suppression,
+  missed-day penalty suppression. Full verify: 502 tests, 57 suites, zero
+  type/lint/design errors; memory seed valid. Headless 14-day simulation:
+  74% average completion, zero validation or safety issues, ledger xp 902 /
+  gold 438 / keys 24. Android JavaScript export succeeded; Hermes bytecode
+  remains unverified on this host (SIGILL).
+Decisions made (ids): D-054..D-058
+Problems / blockers:
+  - T6.5 is intentionally unticked: usage/battery/health routes cannot be
+    trusted until the Phase 8 native bridge exists; adapters report
+    unavailable instead of faking grants. Notification permission is wired
+    via expo-notifications but untested on device.
+  - T6.6 unticked: schedule settings persist and boundary/plan length
+    drive the app, but Complete Day auto-run delivery needs the Phase 8/10
+    background worker; schedule behavior is device-unverified.
+  - T6.9 unticked: settings UI exists but usage/health signal collection
+    needs Phase 8 native collectors; settings experience lacks device QA.
+  - Live AI remains unverified without an API key; mock/fallback paths are
+    tested. Hermes bytecode still unverifiable on this host.
+Next: Phase 6 remaining open items (T6.5/T6.6/T6.9) land with Phase 8;
+  Phase 7 (rewards screens) next, keeping T5.12/Q6 open for a device pass.
 ```
 Date: 2026-12-15
 Worked on (task ids): T1.10 tail, T5.1-T5.12 (Phase 5 code complete;

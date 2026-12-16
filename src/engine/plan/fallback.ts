@@ -6,7 +6,8 @@
  * source:'fallback'. When there is no previous plan (fresh install), a small
  * built-in day is produced. Output always passes the validator.
  */
-import type { LocalDate, Plan, PlannedQuest } from '../types';
+import type { LocalDate, Mode, Persona, Plan, PlannedQuest } from '../types';
+import { MODES } from '../constants';
 import { validatePlan } from './validate';
 
 export interface FallbackOptions {
@@ -14,6 +15,10 @@ export interface FallbackOptions {
   now?: number;
   /** Seed for regenerated ids; defaults to `fallback-<now>`. */
   seed?: string;
+  /** Selected mode; defaults to the previous plan's mode, then Standard. */
+  mode?: Mode;
+  /** Selected persona; defaults to the previous plan's persona, then default. */
+  persona?: Persona;
 }
 
 const scaleQuest = (q: PlannedQuest, idSalt: string): PlannedQuest => ({
@@ -28,6 +33,22 @@ export function generateFallbackPlan(previous: Plan | null, opts: FallbackOption
   const salt = seed.slice(-8);
 
   if (previous) {
+    // Repeat the proven structure for each requested date, day-scoped so a
+    // two-day fallback is playable on both days.
+    const dayCopies = opts.forDates.map((day, dayIndex) => {
+      const daySalt = `${salt}-${dayIndex}`;
+      return {
+        quests: previous.quests.map((q) => ({ ...scaleQuest(q, daySalt), day })),
+        dungeons: previous.dungeons.map((d) => ({
+          ...d,
+          key: `${d.key}-${daySalt}`,
+          day,
+          entryCondition: undefined,
+          floors: d.floors.map((f) => ({ ...scaleQuest(f, daySalt), day })),
+          bossFloor: { ...scaleQuest(d.bossFloor, daySalt), day },
+        })),
+      };
+    });
     const fallback: Plan = {
       ...previous,
       version: 1,
@@ -35,35 +56,42 @@ export function generateFallbackPlan(previous: Plan | null, opts: FallbackOption
       forDates: opts.forDates,
       generatedAt: now,
       source: 'fallback',
+      mode: opts.mode ?? previous.mode,
+      persona: opts.persona ?? previous.persona,
       // Sealed content is stripped: the fallback is only what we know works.
       sealed: [],
       rules: [],
       wakeTriggers: [],
       questions: [],
-      quests: previous.quests.map((q) => scaleQuest(q, salt)),
-      dungeons: previous.dungeons.map((d) => ({
-        ...d,
-        key: `${d.key}-${salt}`,
-        entryCondition: undefined,
-        floors: d.floors.map((f) => scaleQuest(f, salt)),
-        bossFloor: scaleQuest(d.bossFloor, salt),
-      })),
-      memoryNotes: [`Planner unavailable; using a lighter repeat of ${previous.forDates.join(',')}.`],
+      quests: dayCopies.flatMap((copy) => copy.quests),
+      dungeons: dayCopies.flatMap((copy) => copy.dungeons),
+      memoryNotes: [
+        `Planner unavailable; using a lighter repeat of ${previous.forDates.join(',')}.`,
+      ],
     };
 
     const check = validatePlan(fallback, { restedYesterday: true });
     if (!check.ok) {
-      throw new Error(`Fallback plan failed validation: ${check.issues.map((i) => i.code).join(', ')}`);
+      throw new Error(
+        `Fallback plan failed validation: ${check.issues.map((i) => i.code).join(', ')}`,
+      );
     }
     return fallback;
   }
 
-  return minimalPlan(opts.forDates, now, salt);
+  return minimalPlan(opts.forDates, now, salt, opts.mode, opts.persona);
 }
 
 /** Built-in gentle day for fresh installs with no history. */
-function minimalPlan(forDates: LocalDate[], now: number, salt: string): Plan {
+function minimalPlan(
+  forDates: LocalDate[],
+  now: number,
+  salt: string,
+  mode: Mode = 'standard',
+  persona: Persona = 'default',
+): Plan {
   const quest = (
+    date: LocalDate,
     key: string,
     title: string,
     objective: string,
@@ -72,6 +100,7 @@ function minimalPlan(forDates: LocalDate[], now: number, salt: string): Plan {
     intensity: 1 | 2 | 3,
   ): PlannedQuest => ({
     key: `${key}-${salt}`,
+    day: date,
     kind: 'normal',
     title,
     objective,
@@ -88,9 +117,23 @@ function minimalPlan(forDates: LocalDate[], now: number, salt: string): Plan {
     intensity,
     category: 'foundation',
     verification: { kind: 'self' },
-    predictedP: 0.8,
+    predictedP: MODES.targetCompletion[mode],
     lines: { on_time: 'Done. The day has started.' },
   });
+
+  const quests = forDates.flatMap((date) => [
+    quest(date, 'move', 'Move for ten minutes', 'Any movement, anywhere', 10, 1, 1),
+    quest(date, 'water', 'Drink water early', 'One full glass before noon', 1, 1, 1),
+    quest(
+      date,
+      'one-thing',
+      'One thing that matters',
+      'Pick one small thing and finish it',
+      25,
+      2,
+      2,
+    ),
+  ]);
 
   const p: Plan = {
     version: 1,
@@ -98,15 +141,11 @@ function minimalPlan(forDates: LocalDate[], now: number, salt: string): Plan {
     forDates,
     generatedAt: now,
     source: 'fallback',
-    mode: 'standard',
-    persona: 'default',
+    mode,
+    persona,
     dayType: 'normal',
     dungeons: [],
-    quests: [
-      quest('move', 'Move for ten minutes', 'Any movement, anywhere', 10, 1, 1),
-      quest('water', 'Drink water early', 'One full glass before noon', 1, 1, 1),
-      quest('one-thing', 'One thing that matters', 'Pick one small thing and finish it', 25, 2, 2),
-    ],
+    quests,
     sealed: [],
     rules: [],
     questions: [],

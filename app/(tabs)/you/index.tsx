@@ -3,8 +3,9 @@
  * mode and persona. The full stats/titles/history land in Phase 7.
  */
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -30,6 +31,7 @@ const PERSONA_LABEL: Record<string, string> = {
 
 export default function YouScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const level = useProgressStore((s) => s.level);
   const rank = useProgressStore((s) => s.rank);
   const xpIntoLevel = useProgressStore((s) => s.xpIntoLevel);
@@ -42,7 +44,7 @@ export default function YouScreen() {
 
   return (
     <Background glow={0.08} active={false}>
-      <View style={[styles.safe, { paddingTop: insets.top }]}>
+      <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom + 96 }]}>
         <View style={styles.hero}>
           <Core state="idle" rank={rank as Rank} size={150} />
           <View style={styles.levelRow}>
@@ -61,6 +63,17 @@ export default function YouScreen() {
           <FactRow label="Mode" value={MODE_LABEL[mode] ?? mode} />
           <FactRow label="Persona" value={PERSONA_LABEL[persona] ?? persona} />
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={() => router.push('/(tabs)/you/settings')}
+          style={({ pressed }) => [styles.settingsRow, pressed && styles.settingsRowPressed]}
+        >
+          <Text variant="body" tone="primary">
+            Settings
+          </Text>
+        </Pressable>
       </View>
     </Background>
   );
@@ -96,6 +109,19 @@ const styles = StyleSheet.create({
     marginTop: spacing['2xl'],
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,
+  },
+  settingsRow: {
+    minHeight: 56,
+    marginTop: 'auto',
+    marginBottom: spacing.lg,
+    marginHorizontal: spacing.lg,
+    backgroundColor: colors.surface2,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.lg,
+    justifyContent: 'center',
+  },
+  settingsRowPressed: {
+    backgroundColor: colors.surface3,
   },
   row: {
     flexDirection: 'row',

@@ -43,8 +43,9 @@ export function closeDayTransaction(db: SqlDatabase, input: CloseDayTransactionI
     if (input.expirePlanId) {
       db.run(
         `UPDATE quests SET state = 'expired', ended_at = ?
-         WHERE plan_id = ? AND state IN ('offered', 'accepted', 'in_progress')`,
-        [input.closedAt, input.expirePlanId],
+         WHERE plan_id = ? AND local_date = ?
+         AND state IN ('offered', 'accepted', 'in_progress')`,
+        [input.closedAt, input.expirePlanId, input.localDate],
       );
     }
   });
@@ -70,10 +71,24 @@ export function applyMissedDaysTransaction(
     days.markMissed(input.localDates);
     const refId = input.localDates.join(',');
     if (input.xpLost > 0) {
-      ledger.add({ at: input.at, currency: 'xp', amount: -input.xpLost, reason: 'missed_day_penalty', refType: 'penalty', refId });
+      ledger.add({
+        at: input.at,
+        currency: 'xp',
+        amount: -input.xpLost,
+        reason: 'missed_day_penalty',
+        refType: 'penalty',
+        refId,
+      });
     }
     if (input.goldLost > 0) {
-      ledger.add({ at: input.at, currency: 'gold', amount: -input.goldLost, reason: 'missed_day_penalty', refType: 'penalty', refId });
+      ledger.add({
+        at: input.at,
+        currency: 'gold',
+        amount: -input.goldLost,
+        reason: 'missed_day_penalty',
+        refType: 'penalty',
+        refId,
+      });
     }
     progress.patch(input.progressPatch);
   });

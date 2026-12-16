@@ -281,4 +281,34 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_event_log_at ON event_log(at)`,
     ],
   },
+  {
+    version: 2,
+    name: 'day_scoped_runtime',
+    statements: [
+      // A two-day plan owns independent runtime rows for each date. Existing
+      // one-day installs are backfilled from the plan's first date.
+      `ALTER TABLE dungeons ADD COLUMN local_date TEXT`,
+      `ALTER TABLE quests ADD COLUMN local_date TEXT`,
+      `ALTER TABLE sealed_events ADD COLUMN local_date TEXT`,
+      `ALTER TABLE question_cards ADD COLUMN local_date TEXT`,
+      `ALTER TABLE question_cards ADD COLUMN min_value REAL`,
+      `ALTER TABLE question_cards ADD COLUMN max_value REAL`,
+      `UPDATE dungeons SET local_date = (
+        SELECT substr(p.for_dates_json, 3, 10) FROM plans p WHERE p.id = dungeons.plan_id
+      )`,
+      `UPDATE quests SET local_date = (
+        SELECT substr(p.for_dates_json, 3, 10) FROM plans p WHERE p.id = quests.plan_id
+      )`,
+      `UPDATE sealed_events SET local_date = (
+        SELECT substr(p.for_dates_json, 3, 10) FROM plans p WHERE p.id = sealed_events.plan_id
+      )`,
+      `UPDATE question_cards SET local_date = (
+        SELECT substr(p.for_dates_json, 3, 10) FROM plans p WHERE p.id = question_cards.plan_id
+      )`,
+      `CREATE INDEX idx_dungeons_plan_day ON dungeons(plan_id, local_date)`,
+      `CREATE INDEX idx_quests_plan_day ON quests(plan_id, local_date)`,
+      `CREATE INDEX idx_sealed_plan_day ON sealed_events(plan_id, local_date)`,
+      `CREATE INDEX idx_questions_plan_day ON question_cards(plan_id, local_date)`,
+    ],
+  },
 ];

@@ -18,11 +18,14 @@ import { Notice } from '@/ui/Notice';
 import { Core } from '@/ui/core/Core';
 import type { CoreState } from '@/ui/core/Core';
 import type { Rank } from '@/ui/core/forms';
+import { QuestionHost } from '@/features/questions/QuestionHost';
+import { isOverrideActive } from '@/services/overrides';
 import { useDayBoard } from '@/ui/useDayBoard';
 import { useNow } from '@/ui/useNow';
 import { currentQuest, dayIsDone, remainingMs, visibleQuests } from '@/services/gamePlan';
 import { usePlanToday } from '@/ui/usePlanToday';
 import { useDayStore } from '@/state/dayStore';
+import { useSettingsStore } from '@/state/settingsStore';
 import { useProgressStore } from '@/state/progressStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,6 +34,9 @@ export default function SpaceScreen() {
   const insets = useSafeAreaInsets();
   const { board, loaded, dayCount, reload } = useDayBoard();
   const dayState = useDayStore((s) => s.state);
+  const today = useDayStore((s) => s.today);
+  const overrideRaw = useSettingsStore((s) => s.values.override);
+  const overrideActive = today ? isOverrideActive(overrideRaw, today) : false;
   const rank = useProgressStore((s) => s.rank);
   const { planning, notice, clearNotice, plan } = usePlanToday(reload);
   const now = useNow(1000);
@@ -65,6 +71,14 @@ export default function SpaceScreen() {
         line: '…',
         action: null,
         coreState: 'idle' as CoreState,
+        actionVariant: 'primary' as const,
+      };
+    }
+    if (overrideActive) {
+      return {
+        line: 'The day is held.',
+        action: null,
+        coreState: 'resting' as CoreState,
         actionVariant: 'primary' as const,
       };
     }
@@ -108,7 +122,18 @@ export default function SpaceScreen() {
       coreState: current?.isBoss ? ('boss' as CoreState) : ('idle' as CoreState),
       actionVariant: 'primary' as const,
     };
-  }, [closed, loaded, planning, board, done, activeQuest, minutesLeft, open, current]);
+  }, [
+    closed,
+    loaded,
+    overrideActive,
+    planning,
+    board,
+    done,
+    activeQuest,
+    minutesLeft,
+    open,
+    current,
+  ]);
 
   const swipeUp = Gesture.Pan()
     .activeOffsetY(-16)
@@ -173,6 +198,7 @@ export default function SpaceScreen() {
         </View>
 
         <Notice message={notice} onDone={clearNotice} />
+        <QuestionHost onAnswered={reload} />
       </View>
     </Background>
   );

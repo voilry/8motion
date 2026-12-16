@@ -22,7 +22,11 @@ import { Text } from '@/ui/Text';
 import { Notice } from '@/ui/Notice';
 import { Core } from '@/ui/core/Core';
 import { getDatabase } from '@/data/db/singleton';
+import { SettingsRepo } from '@/data/repositories/settings';
 import { reconcileOnOpen, type ReconcileResult } from '@/services/dayLifecycle';
+import { appDayFor } from '@/services/appSettings';
+import { needsAwakening } from '@/services/onboarding';
+import { applyActiveOverride } from '@/services/overrides';
 import { sweepExpiredQuests } from '@/services/questActions';
 import {
   evaluateSealedEvents,
@@ -34,7 +38,6 @@ import { createExpoMemoryFs } from '@/services/memoryFs';
 import { hydrateFromDatabase } from '@/state/hydrate';
 import { useSettingsStore } from '@/state/settingsStore';
 import { logger } from '@/services/logger';
-import { appDayOf } from '@/engine/clock';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,6 +48,7 @@ type BootState =
       reconcile: ReconcileResult;
       pendingReveal: boolean;
       sealedFired: FiredSealedEvent[];
+      onboarding: boolean;
     }
   | { status: 'error'; error: unknown };
 
@@ -67,12 +71,21 @@ export default function RootLayout() {
   useEffect(() => {
     try {
       Notifications.setNotificationHandler({
-        handleNotification: async () => ({
-          shouldShowBanner: true,
-          shouldShowList: true,
-          shouldPlaySound: false,
-          shouldSetBadge: false,
-        }),
+        handleNotification: async () => {
+          let enabled = true;
+          try {
+            enabled =
+              new SettingsRepo(getDatabase()).get<boolean>('notifications_enabled') !== false;
+          } catch (err) {
+            logger.warn('boot', 'could not read notification preference', { error: String(err) });
+          }
+          return {
+            shouldShowBanner: enabled,
+            shouldShowList: enabled,
+            shouldPlaySound: false,
+            shouldSetBadge: false,
+          };
+        },
       });
     } catch (err) {
       logger.warn('boot', 'notification handler unavailable', { error: String(err) });
@@ -84,18 +97,34 @@ export default function RootLayout() {
     (async () => {
       try {
         const db = getDatabase();
-        const reconcile = reconcileOnOpen(db, new Date());
+        const now = new Date();
+        const onboarding = needsAwakening(db);
+        const reconcile: ReconcileResult = onboarding
+          ? {
+              today: appDayFor(db, now),
+              newlyMissed: [],
+              penaltyApplied: false,
+              penalty: null,
+              planIdForToday: null,
+              todayCreated: false,
+              pendingCloseDate: null,
+            }
+          : reconcileOnOpen(db, now);
         await ensureMemoryTree(createExpoMemoryFs());
-        sweepExpiredQuests(db);
+        if (!onboarding) {
+          sweepExpiredQuests(db);
+          applyActiveOverride(db, now);
+        }
         hydrateFromDatabase(db);
-        const sealedFired = evaluateSealedEvents(db, new Date());
+        const sealedFired = onboarding ? [] : evaluateSealedEvents(db, now);
         // A plan whose reveal was deferred wakes up today.
         const pendingDate = useSettingsStore.getState().values['reveal_pending_date'];
-        const today = appDayOf(new Date());
-        const pendingReveal = typeof pendingDate === 'string' && pendingDate <= today;
+        const today = appDayFor(db, now);
+        const pendingReveal =
+          !onboarding && typeof pendingDate === 'string' && pendingDate <= today;
         if (!cancelled) {
           setSealedQueue(sealedFired);
-          setBoot({ status: 'ready', reconcile, pendingReveal, sealedFired });
+          setBoot({ status: 'ready', reconcile, pendingReveal, sealedFired, onboarding });
         }
       } catch (error) {
         logger.error('boot', 'app boot failed', { error: String(error) });
@@ -110,7 +139,7 @@ export default function RootLayout() {
   // Sealed content is also evaluated when the app comes back to the foreground
   // (T5.7): the condition may have become true while the app slept.
   useEffect(() => {
-    if (boot.status !== 'ready') return;
+    if (boot.status !== 'ready' || boot.onboarding) return;
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       try {
@@ -121,7 +150,7 @@ export default function RootLayout() {
       }
     });
     return () => sub.remove();
-  }, [boot.status]);
+  }, [boot]);
 
   const ready = fontsReady && boot.status !== 'booting';
 
@@ -133,11 +162,13 @@ export default function RootLayout() {
   const bootTarget = useMemo(
     () =>
       boot.status === 'ready'
-        ? boot.reconcile.newlyMissed.length > 0 || boot.reconcile.pendingCloseDate
-          ? ({ pathname: '/return', params: returnParams(boot.reconcile) } as const)
-          : boot.pendingReveal
-            ? ({ pathname: '/plan-reveal' } as const)
-            : null
+        ? boot.onboarding
+          ? ({ pathname: '/awakening' } as const)
+          : boot.reconcile.newlyMissed.length > 0 || boot.reconcile.pendingCloseDate
+            ? ({ pathname: '/return', params: returnParams(boot.reconcile) } as const)
+            : boot.pendingReveal
+              ? ({ pathname: '/plan-reveal' } as const)
+              : null
         : null,
     [boot],
   );
@@ -169,6 +200,7 @@ export default function RootLayout() {
             animation: 'fade',
           }}
         >
+          <Stack.Screen name="awakening" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
             name="quest/[questId]"

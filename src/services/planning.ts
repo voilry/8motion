@@ -41,8 +41,14 @@ export async function generatePlan(
   dates: string[],
   now: Date = new Date(),
 ): Promise<EnsurePlanResult> {
-  const existing = dates.length > 0 ? activePlanId(db, dates[0]!) : null;
-  if (existing) return { status: 'already_planned', planId: existing };
+  const missing = missingPlanDates(db, dates);
+  if (missing.length === 0) {
+    return {
+      status: 'already_planned',
+      planId: dates.length > 0 ? activePlanId(db, dates[0]!) : null,
+    };
+  }
+  if (missing.length !== dates.length) dates = missing;
   const provider = await configuredProvider(db);
   const result = await runNightlyPlan({
     db,
@@ -61,4 +67,8 @@ export async function generatePlan(
 
 function activePlanId(db: SqlDatabase, date: string): string | null {
   return new PlansRepo(db).activeForDate(date)?.id ?? null;
+}
+
+function missingPlanDates(db: SqlDatabase, dates: string[]): string[] {
+  return dates.filter((date) => activePlanId(db, date) === null);
 }

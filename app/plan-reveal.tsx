@@ -82,7 +82,7 @@ export default function PlanRevealScreen() {
         <View style={styles.center}>
           <Core state="dayReady" rank={rank as Rank} size={220} accessibilityLabel="The plan" />
 
-          {plan && dungeon ? (
+          {plan ? (
             <View style={styles.text}>
               <Text variant="caption" tone="quiet">
                 {when}
@@ -93,7 +93,7 @@ export default function PlanRevealScreen() {
                 style={styles.name}
                 accessibilityRole="header"
               >
-                {dungeon.name}
+                {dungeon?.name ?? 'The first day'}
               </Text>
               {plan.lines?.dayOpen ? (
                 <Text variant="bodyL" tone="secondary" style={styles.line}>
@@ -101,16 +101,18 @@ export default function PlanRevealScreen() {
                 </Text>
               ) : null}
               <Text variant="caption" tone="quiet" style={styles.meta}>
-                {`${floors} ${floors === 1 ? 'floor' : 'floors'} · rank ${dungeon.rank}`}
+                {dungeon && floors !== null
+                  ? `${floors} ${floors === 1 ? 'floor' : 'floors'} · rank ${dungeon.rank}`
+                  : `${plan.forDates.length === 1 ? 'One day' : `${plan.forDates.length} days`} · chosen for you`}
               </Text>
             </View>
           ) : (
             <View style={styles.text}>
               <Text variant="displayM" tone="primary" style={styles.name}>
-                Nothing sealed.
+                No plan for this day.
               </Text>
               <Text variant="body" tone="secondary" style={styles.line}>
-                The System did not leave a plan for this day.
+                Return to Space and ask the System to plan it.
               </Text>
             </View>
           )}

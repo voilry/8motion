@@ -38,6 +38,7 @@ export interface CompiledDungeon {
 export interface CompiledSealedEvent {
   id: string;
   planId: string;
+  day: LocalDate;
   type: SealedEvent['type'];
   payloadRef: string;
   condition: Condition;
@@ -122,8 +123,7 @@ function watchRulesFor(
 
 /** Roll a fire instant uniformly inside the event window on each plan day. */
 function rollFireInstant(ev: SealedEvent, days: LocalDate[], seed: string): number | null {
-  const isRandom =
-    'leaf' in ev.condition && ev.condition.leaf === 'random_window';
+  const isRandom = 'leaf' in ev.condition && ev.condition.leaf === 'random_window';
   if (!isRandom) return null;
   const rng = rngFromString(`${seed}:${ev.id}`);
   // Pick a day, then a minute inside its window (windows may wrap midnight:
@@ -158,11 +158,18 @@ export function compilePlan(input: unknown, opts: CompileOptions = {}): Compiled
   const questionKeys = new Set(plan.questions.map((q) => q.key));
   const problems: string[] = [];
   for (const ev of plan.sealed) {
-    const known = ev.type === 'question' ? questionKeys.has(ev.payloadRef) : questKeys.has(ev.payloadRef);
-    if (!known) problems.push(`sealed event ${ev.id} references unknown ${ev.type === 'question' ? 'question' : 'quest'} "${ev.payloadRef}"`);
+    const known =
+      ev.type === 'question' ? questionKeys.has(ev.payloadRef) : questKeys.has(ev.payloadRef);
+    if (!known)
+      problems.push(
+        `sealed event ${ev.id} references unknown ${ev.type === 'question' ? 'question' : 'quest'} "${ev.payloadRef}"`,
+      );
   }
   for (const rule of plan.rules) {
-    if ((rule.action.type === 'reveal' || rule.action.type === 'add_two_min') && !questKeys.has(rule.action.questKey)) {
+    if (
+      (rule.action.type === 'reveal' || rule.action.type === 'add_two_min') &&
+      !questKeys.has(rule.action.questKey)
+    ) {
       problems.push(`rule ${rule.id} references unknown quest "${rule.action.questKey}"`);
     }
   }
@@ -170,18 +177,25 @@ export function compilePlan(input: unknown, opts: CompileOptions = {}): Compiled
 
   const id = (prefix: string, key: string) => deterministicId(prefix, plan.planId, key);
   const primaryDay = plan.forDates[0];
+  const multiDay = plan.forDates.length > 1;
+  // Existing one-day ids stay stable. Day prefixes prevent collisions when a
+  // two-day script intentionally reuses local keys on its second day.
+  const dungeonId = (key: string, day: LocalDate) => id('dng', multiDay ? `${day}:${key}` : key);
 
-  const dungeons: CompiledDungeon[] = plan.dungeons.map((d) => ({
-    id: id('dng', d.key),
-    key: d.key,
-    day: primaryDay,
-    name: d.name,
-    rank: d.rank,
-    theme: d.theme,
-    floors: d.floors.length + 1,
-    state: 'discovered',
-    rewardIntent: d.rewardIntent,
-  }));
+  const dungeons: CompiledDungeon[] = plan.dungeons.map((d) => {
+    const day = d.day ?? primaryDay;
+    return {
+      id: dungeonId(d.key, day),
+      key: d.key,
+      day,
+      name: d.name,
+      rank: d.rank,
+      theme: d.theme,
+      floors: d.floors.length + 1,
+      state: 'discovered',
+      rewardIntent: d.rewardIntent,
+    };
+  });
 
   const sealedPayloadKeys = new Set(plan.sealed.map((s) => s.payloadRef));
   const questBase = (
@@ -204,31 +218,39 @@ export function compilePlan(input: unknown, opts: CompileOptions = {}): Compiled
 
   const quests: CompiledQuest[] = [
     ...plan.dungeons.flatMap((d) => {
-      const did = id('dng', d.key);
-      const floors = d.floors.map((q, i) => questBase(q, primaryDay, did, i, false));
-      return [...floors, questBase(d.bossFloor, primaryDay, did, d.floors.length, true)];
+      const day = d.day ?? primaryDay;
+      const did = dungeonId(d.key, day);
+      const floors = d.floors.map((q, i) => questBase(q, day, did, i, false));
+      return [...floors, questBase(d.bossFloor, day, did, d.floors.length, true)];
     }),
-    ...plan.quests.map((q) => questBase(q, primaryDay, null, null, false)),
+    ...plan.quests.map((q) => questBase(q, q.day ?? primaryDay, null, null, false)),
   ];
 
-  const sealedEvents: CompiledSealedEvent[] = plan.sealed.map((ev) => ({
-    id: id('sle', ev.id),
-    planId: plan.planId,
-    type: ev.type,
-    payloadRef: ev.payloadRef,
-    condition: ev.condition,
-    window: ev.window,
-    maxFires: ev.maxFires,
-    fireAt: rollFireInstant(ev, plan.forDates, seed),
-    state: 'sealed',
-  }));
+  const sealedEvents: CompiledSealedEvent[] = plan.sealed.map((ev) => {
+    const day = ev.day ?? primaryDay;
+    return {
+      id: id('sle', multiDay ? `${day}:${ev.id}` : ev.id),
+      planId: plan.planId,
+      day,
+      type: ev.type,
+      payloadRef: ev.payloadRef,
+      condition: ev.condition,
+      window: ev.window,
+      maxFires: ev.maxFires,
+      fireAt: rollFireInstant(ev, [day], seed),
+      state: 'sealed',
+    };
+  });
 
-  const questions = plan.questions.map((q) => ({
-    id: id('qst', q.key),
-    key: q.key,
-    day: primaryDay,
-    state: 'pending' as const,
-  }));
+  const questions = plan.questions.map((q) => {
+    const day = q.day ?? primaryDay;
+    return {
+      id: id('qst', multiDay ? `${day}:${q.key}` : q.key),
+      key: q.key,
+      day,
+      state: 'pending' as const,
+    };
+  });
 
   const watchRules: WatchRule[] = [
     ...plan.sealed.flatMap((ev) => watchRulesFor(ev.condition, 'sealed', ev.id, seed)),

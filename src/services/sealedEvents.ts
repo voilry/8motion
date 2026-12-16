@@ -19,6 +19,7 @@ import type { Condition, DayType, QuestState } from '../engine/types';
 import { ProgressRepo } from '../data/repositories/progress';
 import { PlansRepo } from '../data/repositories/plans';
 import { parsePlan } from '../engine/plan/schema';
+import { activeOverride } from './overrides';
 
 export interface FiredSealedEvent {
   eventId: string;
@@ -48,6 +49,7 @@ export function evaluateSealedEvents(
   const today = appDayOf(now, boundaryHour);
   const nowMs = now.getTime();
   const dayStart = appDayStartMs(today, boundaryHour);
+  if (activeOverride(db, now)) return [];
 
   // A future plan must not leak early, and an old plan must not fire after its
   // day. All conditions below are evaluated against today's one active plan.
@@ -72,8 +74,8 @@ export function evaluateSealedEvents(
     fire_at: number | null;
   }>(
     `SELECT id, plan_id, type, payload_ref, condition_json, window_start, window_end, fire_at
-     FROM sealed_events WHERE state = 'sealed' AND plan_id = ?`,
-    [activePlan.id],
+     FROM sealed_events WHERE state = 'sealed' AND plan_id = ? AND local_date = ?`,
+    [activePlan.id, today],
   );
   if (pending.length === 0) return [];
 
@@ -85,8 +87,8 @@ export function evaluateSealedEvents(
     let cached = questStateCache.get(planId);
     if (!cached) {
       const rows = db.all<{ local_key: string; state: string }>(
-        `SELECT local_key, state FROM quests WHERE plan_id = ?`,
-        [planId],
+        `SELECT local_key, state FROM quests WHERE plan_id = ? AND local_date = ?`,
+        [planId, today],
       );
       cached = Object.fromEntries(rows.map((r) => [r.local_key, r.state as QuestState]));
       questStateCache.set(planId, cached);
@@ -96,8 +98,9 @@ export function evaluateSealedEvents(
 
   const clearedRows = db.all<{ ended_at: number }>(
     `SELECT ended_at FROM quests
-     WHERE plan_id = ? AND state IN ('completed', 'partial') AND ended_at >= ?`,
-    [activePlan.id, dayStart],
+     WHERE plan_id = ? AND local_date = ?
+       AND state IN ('completed', 'partial') AND ended_at >= ?`,
+    [activePlan.id, today, dayStart],
   );
   const completedToday = clearedRows.length;
 
@@ -143,8 +146,8 @@ export function evaluateSealedEvents(
       // Flip the payload quest from sealed → offered.
       const quest = db.first<{ id: string; title: string }>(
         `SELECT q.id, q.title FROM quests q
-         WHERE q.plan_id = ? AND q.local_key = ? AND q.state = 'sealed'`,
-        [ev.plan_id, ev.payload_ref],
+         WHERE q.plan_id = ? AND q.local_key = ? AND q.local_date = ? AND q.state = 'sealed'`,
+        [ev.plan_id, ev.payload_ref, today],
       );
       if (quest) {
         db.run(`UPDATE quests SET state = 'offered' WHERE id = ?`, [quest.id]);

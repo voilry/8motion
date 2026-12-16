@@ -15,7 +15,7 @@ export const INITIAL_PROGRESS: ProgressRow = {
   mode: 'standard',
   persona: 'default',
   modeLockedUntil: null,
-  planLengthDays: 7,
+  planLengthDays: 1,
   weeklyPenaltyRatio: 0,
   weeklyPenaltyWeek: null,
   rankDroppedWeek: null,

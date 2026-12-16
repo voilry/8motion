@@ -20,7 +20,9 @@ const KEY_PATTERN = /^[A-Za-z0-9._-]{1,120}$/;
 
 export function assertValidKey(key: string): void {
   if (!KEY_PATTERN.test(key)) {
-    throw new Error(`Invalid secure-store key: ${JSON.stringify(key.slice(0, 16))}. Keys allow A-Z a-z 0-9 . _ - (max 120 chars).`);
+    throw new Error(
+      `Invalid secure-store key: ${JSON.stringify(key.slice(0, 16))}. Keys allow A-Z a-z 0-9 . _ - (max 120 chars).`,
+    );
   }
 }
 

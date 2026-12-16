@@ -31,7 +31,10 @@ describe('redaction', () => {
   it('redacts bearer headers and JWTs', () => {
     const log = createLogger();
     log.info('ai', 'Authorization: Bearer abcdefgh12345678');
-    log.info('ai', 'token eyJhbGciOi.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJVadQss5c');
+    log.info(
+      'ai',
+      'token eyJhbGciOi.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJVadQss5c',
+    );
     const [a, b] = log.recent();
     expect(a!.message).not.toContain('abcdefgh12345678');
     expect(b!.message).not.toContain('eyJhbGciOi');

@@ -9,6 +9,7 @@ export interface QuestRow {
   plan_id: string;
   dungeon_id: string | null;
   local_key: string;
+  local_date: string;
   floor_index: number | null;
   is_boss: number;
   kind: string;
@@ -59,26 +60,29 @@ export class QuestsRepo {
     return this.db.first<QuestRow>('SELECT * FROM quests WHERE id = ?', [id]);
   }
 
-  listByPlan(planId: string): QuestRow[] {
+  listByPlan(planId: string, localDate?: string): QuestRow[] {
     return this.db.all<QuestRow>(
-      'SELECT * FROM quests WHERE plan_id = ? ORDER BY dungeon_id, floor_index, rowid',
-      [planId],
+      `SELECT * FROM quests WHERE plan_id = ? ${localDate ? 'AND local_date = ?' : ''}
+       ORDER BY dungeon_id, floor_index, rowid`,
+      localDate ? [planId, localDate] : [planId],
     );
   }
 
-  listOpenByPlan(planId: string): QuestRow[] {
+  listOpenByPlan(planId: string, localDate?: string): QuestRow[] {
     return this.db.all<QuestRow>(
-      `SELECT * FROM quests WHERE plan_id = ? AND state IN ('offered', 'accepted', 'in_progress')`,
-      [planId],
+      `SELECT * FROM quests WHERE plan_id = ? ${localDate ? 'AND local_date = ?' : ''}
+       AND state IN ('offered', 'accepted', 'in_progress')`,
+      localDate ? [planId, localDate] : [planId],
     );
   }
 
-  /** Expire everything still open; returns how many rows changed. */
-  expireOpen(planId: string): number {
+  /** Expire everything still open, optionally only for one plan day. */
+  expireOpen(planId: string, localDate?: string): number {
     const result = this.db.run(
       `UPDATE quests SET state = 'expired', ended_at = ?
-       WHERE plan_id = ? AND state IN ('offered', 'accepted', 'in_progress')`,
-      [Date.now(), planId],
+       WHERE plan_id = ? ${localDate ? 'AND local_date = ?' : ''}
+       AND state IN ('offered', 'accepted', 'in_progress')`,
+      localDate ? [Date.now(), planId, localDate] : [Date.now(), planId],
     );
     return result.changes;
   }
@@ -89,7 +93,7 @@ export class SealedEventsRepo {
 
   dueToFire(
     now: number,
-  ): Array<{ id: string; type: string; payload_ref: string; condition_json: string }> {
+  ): { id: string; type: string; payload_ref: string; condition_json: string }[] {
     return this.db.all(
       `SELECT id, type, payload_ref, condition_json FROM sealed_events
        WHERE state = 'sealed' AND fire_at IS NOT NULL AND fire_at <= ?`,
@@ -97,13 +101,13 @@ export class SealedEventsRepo {
     );
   }
 
-  pending(): Array<{
+  pending(): {
     id: string;
     type: string;
     payload_ref: string;
     condition_json: string;
     fire_at: number | null;
-  }> {
+  }[] {
     return this.db.all(
       `SELECT id, type, payload_ref, condition_json, fire_at FROM sealed_events WHERE state = 'sealed'`,
     );
@@ -114,34 +118,77 @@ export class SealedEventsRepo {
   }
 }
 
+export type QuestionState = 'pending' | 'answered' | 'skipped';
+
+export interface QuestionRow {
+  id: string;
+  plan_id: string;
+  local_key: string;
+  local_date: string;
+  type: string;
+  prompt: string;
+  options_json: string | null;
+  min_value: number | null;
+  max_value: number | null;
+  target_file: string;
+  reason: string;
+  state: QuestionState;
+  answer_json: string | null;
+  answered_at: number | null;
+}
+
 export class QuestionsRepo {
   constructor(private readonly db: SqlDatabase) {}
 
-  pending(
-    planId?: string,
-  ): Array<{
-    id: string;
-    type: string;
-    prompt: string;
-    options_json: string | null;
-    target_file: string;
-    reason: string;
-  }> {
-    const where = planId ? `AND plan_id = ?` : '';
-    return this.db.all(
-      `SELECT id, type, prompt, options_json, target_file, reason FROM question_cards WHERE state = 'pending' ${where} ORDER BY rowid`,
-      planId ? [planId] : [],
+  get(id: string): QuestionRow | undefined {
+    return this.db.first<QuestionRow>('SELECT * FROM question_cards WHERE id = ?', [id]);
+  }
+
+  pending(planId?: string, localDate?: string): QuestionRow[] {
+    const where = ["state = 'pending'"];
+    const params: string[] = [];
+    if (planId) {
+      where.push('plan_id = ?');
+      params.push(planId);
+    }
+    if (localDate) {
+      where.push('local_date = ?');
+      params.push(localDate);
+    }
+    return this.db.all<QuestionRow>(
+      `SELECT * FROM question_cards WHERE ${where.join(' AND ')} ORDER BY rowid`,
+      params,
     );
   }
 
-  answer(id: string, answerJson: string): void {
-    this.db.run(
-      `UPDATE question_cards SET state = 'answered', answer_json = ?, answered_at = ? WHERE id = ?`,
-      [answerJson, Date.now(), id],
+  /** Marks answered only while pending; returns false for stale double taps. */
+  answer(id: string, answerJson: string, answeredAt: number = Date.now()): boolean {
+    const result = this.db.run(
+      `UPDATE question_cards
+       SET state = 'answered', answer_json = ?, answered_at = ?
+       WHERE id = ? AND state = 'pending'`,
+      [answerJson, answeredAt, id],
     );
+    return result.changes === 1;
   }
 
-  skip(id: string): void {
-    this.db.run(`UPDATE question_cards SET state = 'skipped' WHERE id = ?`, [id]);
+  /** Marks skipped only while pending; returns false for stale double taps. */
+  skip(id: string, answeredAt: number = Date.now()): boolean {
+    const result = this.db.run(
+      `UPDATE question_cards SET state = 'skipped', answered_at = ?
+       WHERE id = ? AND state = 'pending'`,
+      [answeredAt, id],
+    );
+    return result.changes === 1;
+  }
+
+  answeredToday(localDate: string, startMs: number, endMs: number): number {
+    const row = this.db.first<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM question_cards
+       WHERE local_date = ? AND answered_at >= ? AND answered_at < ?
+         AND state IN ('answered', 'skipped')`,
+      [localDate, startMs, endMs],
+    );
+    return row?.n ?? 0;
   }
 }

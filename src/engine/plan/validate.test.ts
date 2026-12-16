@@ -36,6 +36,14 @@ describe('validatePlan — bounds and caps', () => {
     expect(codes(validatePlan(p, { restedYesterday: true }))).toContain('FLOOR_COUNT');
   });
 
+  it('requires independent content for every date in a two-day plan', () => {
+    const p = planWith((plan) => {
+      plan.forDates = ['2026-03-16', '2026-03-17'];
+      // With no second-day assignments, every item still belongs to day one.
+    });
+    expect(codes(validatePlan(p, { restedYesterday: true }))).toContain('EMPTY_DAY');
+  });
+
   it('rejects too many quests per day', () => {
     const p = planWith((plan) => {
       const q = plan.quests[0];
@@ -146,7 +154,12 @@ describe('validatePlan — world changes', () => {
   it('caps new stats at one per 7 days', () => {
     const p = planWith((plan) => {
       plan.worldChanges = [
-        { kind: 'new_stat', name: 'Breathwork', description: 'breath control', evidence: ['quest history'] },
+        {
+          kind: 'new_stat',
+          name: 'Breathwork',
+          description: 'breath control',
+          evidence: ['quest history'],
+        },
       ];
     });
     expect(
@@ -157,7 +170,12 @@ describe('validatePlan — world changes', () => {
   it('caps total stats at 6', () => {
     const p = planWith((plan) => {
       plan.worldChanges = [
-        { kind: 'new_stat', name: 'Breathwork', description: 'breath control', evidence: ['quest history'] },
+        {
+          kind: 'new_stat',
+          name: 'Breathwork',
+          description: 'breath control',
+          evidence: ['quest history'],
+        },
       ];
     });
     expect(
