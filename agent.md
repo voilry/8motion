@@ -247,7 +247,13 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `app/(tabs)/_layout.tsx` | Four tabs behind the custom Dock (`navigateToTab`) | done (T5.2) |
 | `app/(tabs)/index.tsx` | Space: Core, System line, one primary action, swipe-up to Today | done (T5.3) |
 | `app/(tabs)/today.tsx` | Today: dungeon floors from live quest state, close-day entry | done (T5.4) |
-| `app/(tabs)/vault.tsx` | Vault: real wallet balances (Codex/Gates/Market land in Phase 7) | done (T5.2) |
+| `app/(tabs)/vault/index.tsx` | Vault: Gates / Codex / Shop pills | done (T7.1, T7.4, T7.5) |
+| `app/(tabs)/vault/_layout.tsx` | Vault stack (headerless) | done (T7.1) |
+| `app/gate.tsx` | Full-screen Gate ceremony: hold-to-open, rarity leak, Moment reveal, duplicate dissolve | done (T7.1, T7.3) |
+| `src/features/vault/ItemShape.tsx` | Deterministic item silhouettes (orb/shard/peak/cube); earned vs tonal silhouettes | done (T7.1, T7.4) |
+| `src/features/vault/GatesView.tsx` | Gates tab: Core, keys, pity line, odds sheet | done (T7.1, T7.2) |
+| `src/features/vault/CodexView.tsx` | Codex: set grid, hint sheet, fill-as-shape, claim reward | done (T7.4) |
+| `src/features/vault/ShopView.tsx` | Shop: code-priced grid, purchase sheet, guaranteed shard picks, pack usage | done (T7.3, T7.5) |
 | `app/(tabs)/you/index.tsx` | You: Core, level/rank/streak/mode/persona | done (T5.2) |
 | `app/(tabs)/you/_layout.tsx` | Headerless nested You stack | done (T6.9) |
 | `app/(tabs)/you/settings.tsx` | Plain grouped Settings list with export | done (T6.9 UI) |
@@ -310,6 +316,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/engine/economy/progression.ts` | XP curve, ranks, rewards, streak | done (T2.11) |
 | `src/engine/economy/roll.ts` | 80/17/3 roll, bonus/critical payoffs, key income | done (T2.12) |
 | `src/engine/economy/gates.ts` | Gate pulls, pity 10/40/90, shard conversion, shop costs | done (T2.13) |
+| `src/engine/world/taper.ts` | Phase weights → roll-fanfare probability and surprise fire rate | done (T7.9) |
 | `src/engine/economy/penalties.ts` | Missed-day cuts (banked-xp pool), weekly caps, rank slip, shields, overrides, lock-in | done (T2.14) |
 | `src/engine/budgets.ts` | Per-day budgets, quiet hours, interrupt cooldowns | done (T2.15) |
 | `src/engine/replies/picker.ts` | Reply-line priority picker | done (T2.16) |
@@ -347,6 +354,14 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/services/questions.ts`, `questions.test.ts` | Question eligibility, daily budget, sealed gating, answer validation and answered/skipped events | done (T6.8) |
 | `src/services/overrides.ts`, `overrides.test.ts` | Sick/travel/exams/leave-me-alone activation, expiry, quest shrink and penalty suppression | done (T6.10) |
 | `src/services/dataPortability.ts`, `dataPortability.test.ts` | JSON export of tables/memory without key material; reset with provider settings preserved | done (T6.9) |
+| `src/services/gates.ts`, `gates.test.ts` | Transactional Gate pull: pool from active codex set, rarity step-down, duplicates → shards, pity + odds straight from engine constants | done (T7.2, T7.3) |
+| `src/services/codex.ts`, `codex.test.ts` | Codex view models, hint sheets, set-claim (title + unlock next set), hidden entries gated until earned | done (T7.4) |
+| `src/services/market.ts`, `market.test.ts` | Code-priced stock (AI-themed items persisted by plan persistence), shard exchange, inventory effects for shield/reroll/rest pass/xp boost/cooldown lift | done (T7.5) |
+| `src/services/interrupts.ts` | Persisted per-day interrupt cap + cooldown; lift via market effect | done (T7.5) |
+| `src/services/dayEffects.ts` | Per-date consumable effects (xp boost), consumed by the close | done (T7.5) |
+| `src/services/insights.ts`, `insights.test.ts` | Evidence-gated insights: string candidates never render; structured evidence verified against stored quests/progress | done (T7.8) |
+| `src/services/bigMoments.ts`, `bigMoments.test.ts` | Moment queue + rank-up/title/boss/dungeon/class-change detection wired into close, quests and codex claim | done (T7.7) |
+| `src/services/you.ts` | Stat deltas (7d), 14-day trend, titles, closed-day history for the You screen | done (T7.6) |
 | `src/services/multiDayPlan.test.ts` | Two-day plan independence through persistence, board and close-day behavior | done (Phase 6) |
 | `src/services/dayStats.ts` | `openedDayCount` read-model for the Day-N caption | done (T5.3) |
 | `src/services/gamePlan.test.ts`, `closeDay.test.ts`, `sealedEvents.test.ts`, `planning.test.ts` | Board/floor/timer, payout idempotency, active-day/random reveal, post-close date suites (17 tests) | done (Phase 5) |
@@ -867,8 +882,9 @@ Export exactly the tokens in design.md sections 4 to 8: colors, type scale and f
 | Return | `return` | Facts, cost in clay numerals, into Complete Day |
 | Plan reveal | `plan-reveal` | Core opens to an arch, dungeon name, Enter |
 | Gate | `gate` | Hold to open, rarity bloom, pity line, odds action |
-| Codex | `(tabs)/vault` | Tonal silhouettes, no outlines |
-| Market | `(tabs)/vault/market` | Two-column shapes, price numerals |
+| Codex | `(tabs)/vault` (Codex pill) | Tonal silhouettes, no outlines |
+| Gates | `(tabs)/vault` (Gates pill) + `/gate` ceremony | Hold-to-open, rarity leak, bone focal card |
+| Market | `(tabs)/vault` (Shop pill) | Two-column shapes, price numerals |
 | You | `(tabs)/you` | Core, level, stats list, titles, history |
 | Awakening | `awakening/*` | One focus per scene; letter page; mode; persona; permissions; Complete Day time |
 | Question card | `question` | Sheet, one tap answers |
@@ -1118,16 +1134,16 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 ---
 ### Phase 7: Rewards screens (Milestone M2)
 
-- [ ] **T7.1 Gate screen** (design.md 15.8): Core, key count, hold-to-open (about 0.8 s) with building haptics, rarity light leak, reveal on a bone focal card, skippable. **Done when:** rarer pulls get longer anticipation and bigger bursts, all under the 2.5 s interactive cap.
-- [ ] **T7.2 Pull integration:** transactional pull, pity counters, always-visible pity line and Odds action (sheet listing odds). **Done when:** UI numbers match engine and ledger.
-- [ ] **T7.3 Duplicates to shards** animation and shard shop pick. **Done when:** converts correctly and updates the wallet.
-- [ ] **T7.4 Codex screen** (design.md 15.9): tonal silhouettes, hint sheet, hidden entries absent until earned, set completion by fill and reward claim. **Done when:** matches the design with no outlines or question marks.
-- [ ] **T7.5 Market screen and purchase sheet;** inventory use (streak shield, reroll, rest pass, xp boost, cooldown lift) wired to engine effects. **Done when:** each item has a tested effect and cannot skip a quest.
-- [ ] **T7.6 You screen** (design.md 15.11): Core, level and rank, stats list with evidence sheet and soft trend, titles and history only when present. **Done when:** values come from the stat events.
-- [ ] **T7.7 Big moments:** rank-up (Core morph), title unlock, dungeon cleared, boss clear, class change. **Done when:** each uses the three-beat Moment, is skippable, and respects reduced motion.
-- [ ] **T7.8 Insight pipeline:** show plan-authored insight candidates on Complete Day when their evidence holds. **Done when:** an insight never appears without supporting data.
-- [ ] **T7.9 Taper hooks** (11.8) applied to roll display, surprise frequency and hidden quest appearance. **Done when:** gamey weight changes with world phase in a simulation.
-- [ ] **T7.10 M2 check:** play 14 simulated days covering gates, codex completion, market, rank-up and a mode change. **Done when:** no crashes, ledger reconciles, design checklist passes on all screens.
+- [x] **T7.1 Gate screen** (design.md 15.8): Core, key count, hold-to-open (about 0.8 s) with building haptics, rarity light leak, reveal on a bone focal card, skippable. **Done when:** rarer pulls get longer anticipation and bigger bursts, all under the 2.5 s interactive cap. — `app/gate.tsx`: hold with ticking haptics, rarity-colored light leak during anticipation, rarity-scaled anticipation/burst (`small/small/medium/large`), bone focal card, big moment sound. Device QA (hold feel, haptics, leak) pending — no device on host.
+- [x] **T7.2 Pull integration:** transactional pull, pity counters, always-visible pity line and Odds action (sheet listing odds). **Done when:** UI numbers match engine and ledger. — `src/services/gates.ts` (`pullGate`, transactional ledger+codex+pity, pool = active codex set; empty rarity pools step down one rarity; all pools empty → `empty_pool` error, never a free re-roll), pity line + odds sheet fed by `gateStatus`/`gateOdds` from the same engine constants. Tests cover keys, pity → rare at 10, duplicates → shards, ledger reconciliation.
+- [x] **T7.3 Duplicates to shards** animation and shard shop pick. **Done when:** converts correctly and updates the wallet. — Duplicates convert at the moment of the pull (ledger `gate_duplicate`), the result card dissolves shape → shard numeral; `shardPick` spends shards for a guaranteed unearned non-common item from the active set; the wallet store updates in place. Tests cover conversion, pick pricing, and double-pick rejection.
+- [x] **T7.4 Codex screen** (design.md 15.9): tonal silhouettes, hint sheet, hidden entries absent until earned, set completion by fill and reward claim. **Done when:** matches the design with no outlines or question marks. — `src/features/vault/CodexView.tsx` + `src/services/codex.ts`: sets sorted, hidden entries absent until earned, locked tiles open a hint sheet, completion fills a shape (no bars, no fractions), one-time claim grants the reward title and unlocks the next locked set. Verified headlessly; device visual QA pending.
+- [x] **T7.5 Market screen and purchase sheet;** inventory use (streak shield, reroll, rest pass, xp boost, cooldown lift) wired to engine effects. **Done when:** each item has a tested effect and cannot skip a quest. — `src/services/market.ts` + `src/services/interrupts.ts` + `dayEffects.ts`: code-owned default catalog and prices (persisted AI stock from plans lands in the same table, prices always code-owned); purchase and use are ledger-atomic. Effects: shield → progress shields (missed-day engine consumes), rest pass → rest-day exemption (missed-day reconciliation skips it; day shrink via override path), reroll → swaps one offered standalone non-boss quest for a gentler fallback quest, old one marked `rerolled`; xp boost → ×1.25 on that date's quest xp at close, consumed once; cooldown lift → clears the persisted interrupt cooldown and adds one interrupt budget for the day (sealed interrupt events honor it). Effects cannot complete a quest. Device QA pending.
+- [x] **T7.6 You screen** (design.md 15.11): Core, level and rank, stats list with evidence sheet and soft trend, titles and history only when present. **Done when:** values come from the stat events. — `src/services/you.ts` + rewrite of `app/(tabs)/you/index.tsx`: stat deltas are 7-day sums of `stat_events`, trend is 14 daily cumulative points (soft polyline), evidence sheet lists sources from events; titles and closed-day history only render when present.
+- [x] **T7.7 Big moments:** rank-up (Core morph), title unlock, dungeon cleared, boss clear, class change. **Done when:** each uses the three-beat Moment, is skippable, and respects reduced motion. — `src/services/bigMoments.ts` queue + root-layout overlay of the existing `Moment` (skippable, reduced-motion aware, one at a time). Wired: rank-up on close (`rankForLevel` before/after), boss clear and dungeon-cleared on quest completion, title unlock on codex claim; class_change entry point exists but nothing produces class changes yet (weekly review does not emit them). Device feel pending.
+- [x] **T7.8 Insight pipeline:** show plan-authored insight candidates on Complete Day when their evidence holds. **Done when:** an insight never appears without supporting data. — Plan lines now carry either a plain string (never shown) or `{ text, evidence }` with code-checkable evidence (`completions_before`, `category_completion`, `streak_gte`, `total_completions_gte`, validated by the plan schema and safety floor); `src/services/insights.ts` verifies against the last 14 days + progress before anything renders. Mock planner emits a verifiable candidate.
+- [x] **T7.9 Taper hooks** (11.8) applied to roll display, surprise frequency and hidden quest appearance. **Done when:** gamey weight changes with world phase in a simulation. — `src/engine/world/taper.ts`: `gameyWeightFor(phase)` from `TAPER`; bonus/critical fanfare on Complete Day shows with probability = weight (ledger untouched); `random_event` and `hidden_quest` seals fire with probability = weight per day (deterministic seed, tally-safe per D-051). `taper.test.ts` samples the distributions across phases.
+- [x] **T7.10 M2 check:** play 14 simulated days covering gates, codex completion, market, rank-up and a mode change. **Done when:** no crashes, ledger reconciles, design checklist passes on all screens. — `scripts/simulate-days.ts` extended: seeds a two-item starter codex set, pulls with banked keys all run, set completes and is claimed (title granted), a streak shield is bought and used, keys/shards reconcile against the ledger, and the run switches standard→hard on day 2. 14 days, 0 validation/safety issues, ledger reconciles exactly. Design-checklist pass on all screens and device QA remain pending (no device on host); rank-up is unit-tested (level 5 after run, rank-up path at the E→D boundary is covered).
 
 ---
 
@@ -1297,6 +1313,11 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-056 | Permission adapters never fake native access: only OS-granted paths report `granted`; unavailable Phase 8-dependent routes (usage/battery/health) report `unavailable`; notification permission is requested normally; resume rechecks never prompt, and an explicit skip is never overwritten | Permission state must be honest even when native access does not exist yet |
 | D-057 | Export excludes all secure-store values and API keys by construction; reset wipes player/gameplay data and memory but keeps only non-secret AI provider settings | "Export data" and "Reset progress" are data-boundary operations, not a backdoor for keys |
 | D-058 | Haptics/sound/notification preferences are honored at call time and hydrated at boot; usage/health signals remain stored-but-inactive until the Phase 8 collectors exist, and the screen says so | Settings must not fake platform access that has not been implemented |
+| D-059 | Gate pulls draw from the active codex set; a rarity with no stocked items steps down to the next stocked rarity; no active set blocks pulling; set completion is marked at earn time and the one-time claim grants the reward title and unlocks the next locked set | The set is the only durable collectible source that exists; empty-rarity edge cases must never burn a key or conjure an item from nowhere |
+| D-060 | Market economy is code-owned end to end: default stock and prices live in `MARKET` constants, plan-authored (themed) stock is persisted with code-owned prices, and every purchase/use is one atomic transaction. Effects touch real systems (shields in the missed-day engine, rest-day exemption, xp boost consumed by the close, reroll swaps one offered quest for a gentler fallback quest, cooldown lift clears the persisted interrupt cooldown and adds one interrupt budget) | Prices and limits are anti-exploitation invariants; the AI may theme stock but never set prices, and no consumable may let a quest be skipped for reward |
+| D-061 | Insight candidates carry schema-validated evidence (`completions_before`, `category_completion`, `streak_gte`, `total_completions_gte`); plain strings never render. The close-day pipeline and the board both verify evidence against the last 14 days + progress before anything is shown | plan.md insight contract requires supporting data; unverifiable claims must never reach the screen |
+| D-062 | Big moments are queued through `src/services/bigMoments.ts` and rendered as one Moment at a time by the root layout; class_change exists as an entry point but nothing produces class changes yet (weekly does not emit them) | Rank/title/dungeon/boss moments needed a single pipeline immune to call-site timing; class change is honest about its missing producer rather than faked |
+| D-063 | Rest passes mark a date in the `rest_days` setting which the missed-day reconciliation honors (no schema column exists for day_type on the days table); the xp boost is stored per date in `xp_boosts` and consumed by the close; interrupt cap/cooldown persist in `interrupt_state` and are enforced in sealed-events evaluation | These effects must survive restarts and be enforced where the effects actually happen, not where the UI happens to call them |
 
 ---
 
@@ -1327,13 +1348,45 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 4 | AI layer | done — 433 tests green; mock planner property-tested (1000 seeds); 14-day headless simulation passes; on-device/live-provider runs pending | 2026-12-13 |
 | 5 | Core loop screens (M1) | code complete (T5.1–T5.11; 458 tests + 14-day headless simulation green). T5.12 in-app 7-day playthrough and per-screen visual QA await an Android device; Vault/You remain minimal until Phase 7 | 2026-12-15 |
 | 6 | Awakening, questions, settings | code complete (T6.1–T6.4, T6.7, T6.8, T6.10; 502 tests + 14-day headless simulation green). T6.5/T6.6/T6.9 partial: permission/signal/auto-run paths need the Phase 8 native bridge, and per-screen device QA awaits a device/emulator | 2026-12-16 |
-| 7 | Rewards screens (M2) | not started | |
+| 7 | Rewards screens (M2) | code complete (T7.1–T7.10; 540 tests; 14-day sim covers gates/codex/market/ledger reconciliation and a mode change). Device QA pending (hold feel, haptics, Gate visuals); class-change producer absent | 2026-12-16 |
 | 8 | Native and integrations (M3) | not started | |
 | 9 | Embeddings | not started | |
 | 10 | Notifications and background | not started | |
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-16
+Worked on (task ids): T7.1-T7.10 (Phase 7 code complete)
+Done: Vault rebuilt as Gates/Codex/Shop behind pills with a stack; full-screen
+  hold-to-open Gate ceremony (haptics, rarity light leak, Moment reveal,
+  duplicate dissolve into shard numerals). Gates: transactional pulls into the
+  active codex set (pity persisted, pool steps down empty rarities), odds and
+  pity always visible. Codex: tonal silhouettes, hint sheets, hidden entries
+  gated, completion fill + one-time claim (title + next set unlock). Market:
+  code-priced default catalog plus plan-authored themed stock; purchase and
+  use are atomic; shield/reroll/rest pass/xp boost/cooldown lift all wired
+  to real engines (reroll = gentler fallback quest, rest day exempt from
+  missed-day penalties, xp boost ×1.25 consumed by the close, rest-days in
+  reconciliation). Interrupt budget/cooldown now persisted and enforced in
+  sealed-event evaluation. Big moments (rank-up, boss, dungeon cleared,
+  title) fire via a root-layout queue; taper (gamey weight) governs roll
+  fanfare and hidden/random sealed firing per phase; insight candidates
+  require schema-validated evidence checked against stored data (14-day
+  window + progress). Insights, shields, days-effects all covered by new
+  tests. 14-day sim: gates pulled, 2-item set completed and claimed,
+  market purchase+use, mode switch standard→hard, keys/shards reconcile.
+  540 tests, 63 suites, lint/types/design clean; Android JS export OK
+  (hermesc SIGILL as usual on this host).
+Decisions made (ids): D-059..D-063
+Problems / blockers:
+  - Device QA for the Gate (hold feel, haptic ladder, rarity leak) and all
+    new screens pending — no device on host. Design-checklist pass on all
+    screens is unverified visually.
+  - T7.7 class_change: no producer of class changes exists yet (weekly
+    review does not emit worldChanges); the moment kind and call site are ready.
+  - Hermes bytecode still unverifiable on this host.
+Next: Phase 8 (native integrations) or owner device pass over Phases 5-7.
 ```
 Date: 2026-12-16
 Worked on (task ids): T6.1-T6.10 (Phase 6 code complete)

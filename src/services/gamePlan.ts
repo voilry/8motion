@@ -12,6 +12,7 @@ import { QuestsRepo, type QuestRow } from '../data/repositories/quests';
 import { parsePlan } from '../engine/plan/schema';
 import { questDeadline } from '../engine/quest/machine';
 import type { Plan, QuestTimer, ReplyLines, Stakes, QuestState } from '../engine/types';
+import { supportedInsights } from './insights';
 
 export interface BoardQuest {
   row: QuestRow;
@@ -156,7 +157,7 @@ export function loadDayBoard(db: SqlDatabase, date: string): DayBoard | null {
     dungeonRank: firstDungeon?.rank ?? null,
     dayType: plan.dayType,
     quests: board,
-    insight: plan.lines?.insights?.[0] ?? null,
+    insight: supportedInsights(db, plan.lines?.insights, date)[0] ?? null,
     dayOpenLine: plan.lines?.dayOpen ?? null,
   };
 }

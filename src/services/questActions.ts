@@ -9,6 +9,7 @@ import { ProgressRepo } from '../data/repositories/progress';
 import { transitionQuest, questDeadline } from '../engine/quest/machine';
 import { pickReply } from '../engine/replies/picker';
 import { evaluateSealedEvents } from './sealedEvents';
+import { announceQuestCompletionMoments } from './bigMoments';
 import type { QuestTimer, ReplyLines } from '../engine/types';
 
 export interface StartResult {
@@ -71,6 +72,8 @@ export function completeQuest(
 
   // Clearing a floor can unseal hidden content (e.g. "N floors before 15:00").
   evaluateSealedEvents(db, new Date(now));
+  // Big moments: boss clear, and dungeon cleared when every floor is done.
+  announceQuestCompletionMoments(db, row);
 
   return { ok: true, line: reply, wasBoss: row.is_boss === 1, late: willBeLate };
 }

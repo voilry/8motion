@@ -25,6 +25,12 @@ import { LedgerRepo } from '../src/data/repositories/ledger';
 import { DaysRepo } from '../src/data/repositories/days';
 import { PlansRepo } from '../src/data/repositories/plans';
 import { QuestsRepo } from '../src/data/repositories/quests';
+import { CodexRepo } from '../src/data/repositories/world';
+import { pullGate, PULL_COST_KEYS } from '../src/services/gates';
+import { claimSetReward, listCodexSets } from '../src/services/codex';
+import { purchaseListing, applyInventoryItem } from '../src/services/market';
+import { MARKET } from '../src/engine/constants';
+import { rankForLevel } from '../src/engine/economy/progression';
 import { normalizeForSimilarity } from '../src/engine/text/similarity';
 
 const arg = (name: string, fallback: number) => {
@@ -65,8 +71,19 @@ async function main(): Promise<void> {
   let completionSum = 0;
   let completionDays = 0;
   let missedDays = 0;
+  let keysEarnedTotal = 0;
+  let totalPulls = 0;
+  let duplicatePulls = 0;
+  let shardsFromGates = 0;
+  let keysSpent = 0;
   let safetyIssues = 0;
   let validationIssues = 0;
+  // A two-item starter codex set, as awakening would seed; small so the
+  // simulation completes it and exercises the claim path.
+  const codex = new CodexRepo(db);
+  codex.createSet({ id: 'sim-set', name: 'Simulation Relics', theme: 'practice', size: 2, state: 'active' });
+  codex.addItem({ id: 'sim-a', setId: 'sim-set', name: 'Pebble of Proof', rarity: 'common', flavor: 'First.' });
+  codex.addItem({ id: 'sim-b', setId: 'sim-set', name: 'Shard of Proof', rarity: 'common', flavor: 'Second.' });
   let maxStreak = 0;
 
   // Bootstrap: day 0 gets its plan up front (as if awakening just ran).
@@ -175,6 +192,8 @@ async function main(): Promise<void> {
       keyCounter = keyAward.counters.questsSinceKey;
     }
 
+    keysEarnedTotal += keysGained;
+
     // Streak and level application.
     const p = progress.get();
     const anyDone = completed > 0;
@@ -197,6 +216,7 @@ async function main(): Promise<void> {
       progressPatch: {
         level: leveled.level,
         xpIntoLevel: leveled.xpIntoLevel,
+        rank: rankForLevel(leveled.level),
         streak: newStreak,
         bestStreak: newBest,
         totalBankedXp: p.totalBankedXp + xpGained,
@@ -204,6 +224,27 @@ async function main(): Promise<void> {
       },
       expirePlanId: active.id,
     });
+
+    // Gate pulls with any banked keys (T7.2).
+    let pullGuard = 0;
+    while (ledger.balance('keys') >= PULL_COST_KEYS && pullGuard < 3 && roll() < 0.55) {
+      try {
+        const pulled = pullGate(db, { rng: roll });
+        totalPulls += 1;
+        keysSpent += PULL_COST_KEYS;
+        if (pulled.duplicate) duplicatePulls += 1;
+        shardsFromGates += pulled.shardsAwarded;
+      } catch {
+        break; // no active set (it was completed) — claim waits at the end
+      }
+      pullGuard += 1;
+    }
+
+    // Mid-run mode change (standard → hard) to exercise mode-dependent planning.
+    if (i === 1) {
+      progress.patch({ mode: 'hard' });
+      console.log('       mode -> hard');
+    }
 
     const rate = planQuests.length ? completed / planQuests.length : 0;
     completionSum += rate;
@@ -232,6 +273,46 @@ async function main(): Promise<void> {
     }
   }
 
+  // --- Phase 7: gates, codex claim, market --------------------------
+  const setView = listCodexSets(db)[0];
+  let claimNote = 'set not completed';
+  if (setView?.claimable) {
+    const claim = claimSetReward(db, setView.id);
+    claimNote = claim ? `claimed "${claim.title}"` : 'claim failed';
+  } else if (setView?.claimed) {
+    claimNote = 'already claimed';
+  }
+
+  const lastDate = addLocalDays(START, DAYS - 1);
+  let marketNote = 'skipped (not affordable)';
+  if (ledger.balance('gold') >= MARKET.price.streak_shield) {
+    const before = progress.get().shields;
+    try {
+      purchaseListing(db, 'stock-streak_shield', lastDate);
+      applyInventoryItem(db, 'streak_shield', lastDate);
+      marketNote = `bought and used streak_shield (+${progress.get().shields - before} shield)`;
+    } catch (err) {
+      failures.push(`market purchase failed: ${err instanceof Error ? err.message : String(err)}`);
+      marketNote = 'FAILED';
+    }
+  }
+
+  // Reconciliation: keys spent = pulls * cost; shards match ledger; the
+  // claimed set must be fully earned; claim implies title in the ledger of
+  // titles (TitlesRepo holds the truth for that path).
+  const keysInLedger = ledger.balance('keys');
+  if (keysEarnedTotal - keysSpent !== keysInLedger) {
+    failures.push(`keys mismatch: earned ${keysEarnedTotal} - spent ${keysSpent} != ledger ${keysInLedger}`);
+  }
+  if (shardsFromGates !== ledger.balance('shards')) {
+    failures.push(`shards mismatch: from gates ${shardsFromGates} != ledger ${ledger.balance('shards')}`);
+  }
+  if (!setView) failures.push('codex set missing from view');
+  else if (setView.fill < 1) failures.push(`codex set fill ${setView.fill.toFixed(2)} < 1 after pulls (pulls=${totalPulls})`);
+  if (claimNote !== 'set not completed' && claimNote.startsWith('claimed') === false) {
+    failures.push(`codex claim: ${claimNote}`);
+  }
+
   const p = progress.get();
   const balances = ledger.balances();
   console.log('\n=== Simulation report ===');
@@ -243,6 +324,10 @@ async function main(): Promise<void> {
   console.log(`max streak:             ${maxStreak}`);
   console.log(`final level:            ${p.level}  (xp into level ${p.xpIntoLevel})`);
   console.log(`ledger:                 xp ${balances.xp} · gold ${balances.gold} · keys ${balances.keys} · shards ${balances.shards}`);
+  console.log(`gates:                  ${totalPulls} pulls (${duplicatePulls} duplicates, ${shardsFromGates} shards)`);
+  console.log(`codex claim:            ${claimNote}`);
+  console.log(`market:                 ${marketNote}`);
+  console.log(`rank after run:         ${p.rank} (level ${p.level})`);
 
   if (failures.length) {
     console.error('\nFAILURES:');

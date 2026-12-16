@@ -6,6 +6,7 @@ import type { SqlDatabase } from '../db/driver';
 import { withTransaction } from '../db/driver';
 import type { Plan } from '../../engine/types';
 import type { CompiledPlan } from '../../engine/plan/compile';
+import { MARKET } from '../../engine/constants';
 
 export type PlanStatus = 'validated' | 'active' | 'amended' | 'closed' | 'reviewed';
 
@@ -138,6 +139,23 @@ export class PlansRepo {
             src?.reason ?? '',
           ],
         );
+      }
+
+      // Themed market stock: AI names/blurbs, code owns the price (T7.5).
+      if (plan.marketStock && plan.marketStock.length > 0) {
+        this.db.run('DELETE FROM market_stock WHERE plan_id = ?', [plan.planId]);
+        const prices = MARKET.price as Record<string, number>;
+        for (const item of plan.marketStock) {
+          const price =
+            item.kind === 'shard_exchange'
+              ? MARKET.shardExchangeGold
+              : prices[item.kind];
+          if (price == null) continue;
+          this.db.run(
+            'INSERT INTO market_stock (id, item_json, price, currency, valid_until, plan_id) VALUES (?, ?, ?, ?, ?, ?)',
+            [`${plan.planId}-${item.id}`, JSON.stringify(item), price, 'gold', null, plan.planId],
+          );
+        }
       }
     });
   }

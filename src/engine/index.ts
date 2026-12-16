@@ -61,4 +61,5 @@ export { pickReply, STREAK_ANNOUNCE_AT } from './replies/picker';
 export { scoreQuestPrediction, summarizeDay } from './prediction';
 export type { QuestOutcomeLabel, DayPredictionSummary } from './prediction';
 export { checkPlanSafety, detectCrisisLanguage, findBannedPatterns } from './safety/floor';
+export { gameyWeightFor, shouldCelebrateRoll, shouldFireGameyEvent } from './world/taper';
 export { mulberry32, rngFromString, deterministicId } from './rng';

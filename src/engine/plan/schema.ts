@@ -304,10 +304,35 @@ export const marketItemSchema = z.object({
 
 // --- Day lines ----------------------------------------------------------------
 
+/** Code-checkable evidence an insight claim must carry to be shown (T7.8). */
+export const insightEvidenceSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('completions_before'),
+    time: localTimeSchema,
+    minCount: z.number().int().min(1).max(100),
+  }),
+  z.object({
+    kind: z.literal('category_completion'),
+    category: shortString(40),
+    minRate: z.number().min(0).max(1),
+    minSamples: z.number().int().min(1).max(100),
+  }),
+  z.object({ kind: z.literal('streak_gte'), days: z.number().int().min(1).max(365) }),
+  z.object({
+    kind: z.literal('total_completions_gte'),
+    count: z.number().int().min(1).max(10000),
+  }),
+]);
+
+export const insightCandidateSchema = z.union([
+  shortString(200),
+  z.object({ text: shortString(200), evidence: insightEvidenceSchema }),
+]);
+
 export const dayLinesSchema = z.object({
   dayOpen: shortString(240),
   closeDay: shortString(240),
-  insights: z.array(shortString(200)).max(5),
+  insights: z.array(insightCandidateSchema).max(5),
   states: z.record(z.string().max(64), z.string().max(240)),
 });
 

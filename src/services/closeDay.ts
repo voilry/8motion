@@ -18,6 +18,8 @@ import type { RollKind } from '../engine/economy/roll';
 import { rankForLevel } from '../engine/economy/progression';
 import { sweepExpiredQuests } from './questActions';
 import { loadDayBoard, visibleQuests } from './gamePlan';
+import { consumeXpBoost, xpBoostForDate } from './dayEffects';
+import { announceRankUpIfNeeded } from './bigMoments';
 
 export interface DebriefInput {
   mood?: string | null;
@@ -76,6 +78,7 @@ export function closeDayFor(
   sweepExpiredQuests(db, now);
 
   const board = loadDayBoard(db, date);
+  const xpBoost = xpBoostForDate(db, date);
   // Sealed quests that never revealed themselves are not part of the day's
   // tally — the player never had the chance to attempt them.
   const quests: CloseDayQuest[] = (board ? visibleQuests(board) : []).map((q) => ({
@@ -83,7 +86,8 @@ export function closeDayFor(
     kind: q.kind,
     outcome: q.state === 'completed' ? 'completed' : q.state === 'partial' ? 'partial' : 'failed',
     difficulty: q.difficulty,
-    rewardMultiplier: q.rewardMultiplier,
+    // A used xp boost lifts this day's rewards once, at close (T7.5).
+    rewardMultiplier: q.rewardMultiplier * xpBoost,
     isBossFloor: q.isBoss,
   }));
 
@@ -150,6 +154,9 @@ export function closeDayFor(
     },
     expirePlanId: plan?.id,
   });
+  // Consumed after the close commits; a closed day can never pay twice.
+  consumeXpBoost(db, date);
+  announceRankUpIfNeeded(progress.level, state.level);
 
   return {
     alreadyClosed: false,

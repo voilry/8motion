@@ -33,6 +33,14 @@ import {
   subscribeSealedEvents,
   type FiredSealedEvent,
 } from '@/services/sealedEvents';
+import {
+  dismissBigMoment,
+  pendingBigMoments,
+  subscribeBigMoments,
+  type BigMoment,
+} from '@/services/bigMoments';
+import { Moment } from '@/ui/Moment';
+import { sound } from '@/ui/sound';
 import { ensureMemoryTree } from '@/ai/memory/seed';
 import { createExpoMemoryFs } from '@/services/memoryFs';
 import { hydrateFromDatabase } from '@/state/hydrate';
@@ -67,6 +75,25 @@ export default function RootLayout() {
 
   // Any evaluation point announces through the same queue.
   useEffect(() => subscribeSealedEvents(enqueueSealed), [enqueueSealed]);
+
+  // Big moments (T7.7): one three-beat Moment at a time, queued by services.
+  const [moment, setMoment] = useState<BigMoment | null>(null);
+  useEffect(
+    () =>
+      subscribeBigMoments((m) => {
+        setMoment((current) => current ?? m);
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (moment) sound.bigMoment();
+  }, [moment]);
+  const finishMoment = useCallback(() => {
+    setMoment((current) => {
+      if (current) dismissBigMoment(current.id);
+      return pendingBigMoments()[0] ?? null;
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -212,7 +239,28 @@ export default function RootLayout() {
           />
           <Stack.Screen name="plan-reveal" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="return" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen
+            name="gate"
+            options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+          />
         </Stack>
+        {moment && (
+          <Moment
+            key={moment.id}
+            intensity={moment.intensity}
+            color={moment.color}
+            onDone={finishMoment}
+          >
+            <Text variant="displayM" tone="primary" style={styles.momentTitle}>
+              {moment.title}
+            </Text>
+            {moment.body && (
+              <Text variant="bodyL" tone="secondary" style={styles.momentBody}>
+                {moment.body}
+              </Text>
+            )}
+          </Moment>
+        )}
         {sealedQueue.length > 0 ? (
           <Notice
             key={sealedQueue[0]!.eventId}
@@ -292,5 +340,12 @@ const styles = StyleSheet.create({
   },
   retryPressed: {
     backgroundColor: colors.boneDim,
+  },
+  momentTitle: {
+    textAlign: 'center',
+  },
+  momentBody: {
+    textAlign: 'center',
+    paddingHorizontal: spacing.xl,
   },
 });

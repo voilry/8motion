@@ -262,11 +262,27 @@ export interface WakeTrigger {
   condition: Condition;
 }
 
+/** Code-checkable evidence for an insight claim (agent.md T7.8). */
+export type InsightEvidence =
+  | { kind: 'completions_before'; time: LocalTime; minCount: number }
+  | { kind: 'category_completion'; category: string; minRate: number; minSamples: number }
+  | { kind: 'streak_gte'; days: number }
+  | { kind: 'total_completions_gte'; count: number };
+
+/**
+ * An insight candidate. Plain strings are kept for older plans but carry no
+ * evidence and are never surfaced; structured candidates show only when code
+ * verifies their evidence against stored data.
+ */
+export type InsightCandidate =
+  | string
+  | { text: string; evidence: InsightEvidence };
+
 export interface DayLines {
   dayOpen: string;
   closeDay: string;
   /** Candidate insight lines; surfaced only when their evidence holds. */
-  insights: string[];
+  insights: InsightCandidate[];
   /** Named system lines for states (e.g. 'streak_kept', 'day_closed'). */
   states: Record<string, string>;
 }

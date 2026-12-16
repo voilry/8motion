@@ -144,7 +144,12 @@ export const VALID_PLAN: Plan = {
   lines: {
     dayOpen: 'The ledger opens. One day stands between you and the draft.',
     closeDay: 'The day closes. What was done, was done.',
-    insights: ['Your best output follows your worst mornings'],
+    insights: [
+      {
+        text: 'Your best output follows your worst mornings',
+        evidence: { kind: 'total_completions_gte', count: 1 },
+      },
+    ],
     states: { streak_kept: 'The chain holds.' },
   },
   gateTheme: 'The Quiet Archive',

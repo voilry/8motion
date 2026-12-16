@@ -20,6 +20,9 @@ import { ProgressRepo } from '../data/repositories/progress';
 import { PlansRepo } from '../data/repositories/plans';
 import { parsePlan } from '../engine/plan/schema';
 import { activeOverride } from './overrides';
+import { canFireInterrupt, recordInterruptFired } from './interrupts';
+import { shouldFireGameyEvent } from '../engine/world/taper';
+import { rngFromString } from '../engine/rng';
 
 export interface FiredSealedEvent {
   eventId: string;
@@ -137,6 +140,17 @@ export function evaluateSealedEvents(
       completedToday,
     });
     if (!holds) continue;
+    // Interrupts share a per-day cap and cooldown (T7.5).
+    if (ev.type === 'interrupt' && !canFireInterrupt(db, now)) continue;
+    // Taper (T7.9): surprises and hidden reveals fire with probability = the
+    // phase's gamey weight. One deterministic draw per event per day, so a
+    // poll loop never re-rolls the odds.
+    if (
+      (ev.type === 'random_event' || ev.type === 'hidden_quest') &&
+      !shouldFireGameyEvent(rngFromString(`taper:${ev.id}:${today}`), progress.worldPhase)
+    ) {
+      continue;
+    }
 
     const result = withTransaction(db, () => {
       db.run(
@@ -152,6 +166,7 @@ export function evaluateSealedEvents(
       if (quest) {
         db.run(`UPDATE quests SET state = 'offered' WHERE id = ?`, [quest.id]);
       }
+      if (ev.type === 'interrupt') recordInterruptFired(db, now);
       return quest ?? null;
     });
 

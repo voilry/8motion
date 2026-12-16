@@ -12,6 +12,9 @@ import { VALID_PLAN } from '../engine/plan/fixtures';
 import { compilePlan, type CompiledPlan } from '../engine/plan/compile';
 import { startQuest, completeQuest } from './questActions';
 import { closeDayFor } from './closeDay';
+import { applyInventoryItem } from './market';
+import { xpBoostForDate } from './dayEffects';
+import { InventoryRepo } from '../data/repositories/economy';
 import type { SqlDatabase } from '../data/db/driver';
 
 const DATE = '2026-03-16';
@@ -120,5 +123,35 @@ describe('closeDayFor', () => {
     expect(result.completed).toBe(0);
     expect(result.xpEarned).toBe(0);
     expect(new DaysRepo(db).getByDate(DATE)!.state).toBe('closed');
+  });
+});
+
+describe('closeDayFor day effects (T7.5)', () => {
+  it('a used xp boost lifts the close once and is consumed', () => {
+    const plain = freshTestDb();
+    const boosted = freshTestDb();
+    const plainCompiled = seed(plain);
+    const boostedCompiled = seed(boosted);
+
+    const completeSetup = (db: SqlDatabase, compiled: CompiledPlan) => {
+      const setup = byKey(compiled, 'quest-setup-1');
+      startQuest(db, setup.id, T0);
+      completeQuest(db, setup.id, T0 + 60_000);
+    };
+    completeSetup(plain, plainCompiled);
+    completeSetup(boosted, boostedCompiled);
+
+    new InventoryRepo(boosted).add('xp_boost', 1);
+    applyInventoryItem(boosted, 'xp_boost', DATE, { now: T0 });
+
+    const base = closeDayFor(plain, DATE, { now: T0 + 3600_000 });
+    const lifted = closeDayFor(boosted, DATE, { now: T0 + 3600_000 });
+    expect(base.completed).toBe(1);
+    expect(lifted.completed).toBe(1);
+    expect(base.xpEarned).toBeGreaterThan(0);
+    expect(lifted.xpEarned / base.xpEarned).toBeCloseTo(1.25, 1);
+    expect(xpBoostForDate(boosted, DATE)).toBe(1);
+    // A second close is a no-op, so the boost can never pay twice.
+    expect(closeDayFor(boosted, DATE, { now: T0 + 3700_000 }).alreadyClosed).toBe(true);
   });
 });

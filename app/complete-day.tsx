@@ -6,7 +6,7 @@
  * (closeDayFor). Deferred planning then runs for the day the user wakes to:
  * immediately revealed, or held for the morning per reveal_mode.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -35,6 +35,9 @@ import { sound } from '@/ui/sound';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { getDatabase } from '@/data/db/singleton';
 import { closeDayFor, type CloseDayResult } from '@/services/closeDay';
+import { useProgressStore } from '@/state/progressStore';
+import { shouldCelebrateRoll } from '@/engine/world/taper';
+import { rngFromString } from '@/engine/rng';
 import { generatePlan, planDateAfterClose } from '@/services/planning';
 import { scheduledPlanDates } from '@/services/appSettings';
 import { DaysRepo } from '@/data/repositories/days';
@@ -42,7 +45,6 @@ import { SettingsRepo } from '@/data/repositories/settings';
 import { hydrateFromDatabase } from '@/state/hydrate';
 import { setting } from '@/state/settingsStore';
 import { useDayStore } from '@/state/dayStore';
-import { useProgressStore } from '@/state/progressStore';
 import { appDayOf } from '@/engine/clock';
 import { logger } from '@/services/logger';
 
@@ -84,6 +86,7 @@ export default function CompleteDayScreen() {
   const params = useLocalSearchParams<{ date?: string }>();
   const reduceMotion = useReducedMotion();
   const rank = useProgressStore((s) => s.rank);
+  const worldPhase = useProgressStore((s) => s.worldPhase);
   const storeToday = useDayStore((s) => s.today);
   const today = storeToday || appDayOf(new Date());
   const date = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : today;
@@ -137,7 +140,15 @@ export default function CompleteDayScreen() {
     return () => clearTimeout(t);
   }, [stage, result, reduceMotion]);
 
-  const rollCount = result?.rolls.filter((r) => r.kind !== 'normal').length ?? 0;
+  // Taper (T7.9): the numbers are always honest, but bonus/critical fanfare
+  // fades with the world phase. One deterministic draw per close.
+  const celebrateRolls = useMemo(() => {
+    if (!result) return false;
+    const rng = rngFromString(`taper:roll:${result.date}`);
+    return result.rolls.some((r) => shouldCelebrateRoll(rng, worldPhase, r.kind));
+  }, [result, worldPhase]);
+  const rollCount =
+    celebrateRolls && result ? result.rolls.filter((r) => r.kind !== 'normal').length : 0;
   // Reward beats: one haptic when the roll burst appears.
   useEffect(() => {
     if (!result || result.alreadyClosed || stage !== 2) return;
@@ -235,8 +246,8 @@ export default function CompleteDayScreen() {
   }
 
   const rollParts: string[] = [];
-  const criticals = result.rolls.filter((r) => r.kind === 'critical').length;
-  const bonuses = result.rolls.filter((r) => r.kind === 'bonus').length;
+  const criticals = celebrateRolls ? result.rolls.filter((r) => r.kind === 'critical').length : 0;
+  const bonuses = celebrateRolls ? result.rolls.filter((r) => r.kind === 'bonus').length : 0;
   if (criticals > 0) rollParts.push(criticals === 1 ? 'Critical' : `${criticals} criticals`);
   if (bonuses > 0) rollParts.push(bonuses === 1 ? 'Bonus' : `${bonuses} bonuses`);
   const earnedNothing = result.xpEarned === 0 && result.goldEarned === 0 && result.keysEarned === 0;

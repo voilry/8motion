@@ -87,7 +87,9 @@ export function collectPlanTexts(plan: Plan): Array<{ path: string; text: string
   });
   push('lines.dayOpen', plan.lines.dayOpen);
   push('lines.closeDay', plan.lines.closeDay);
-  plan.lines.insights.forEach((t, i) => push(`lines.insights[${i}]`, t));
+  plan.lines.insights.forEach((t, i) =>
+    push(`lines.insights[${i}]`, typeof t === 'string' ? t : t.text),
+  );
   for (const [k, v] of Object.entries(plan.lines.states)) push(`lines.states.${k}`, v);
   for (const q of [...plan.quests, ...plan.dungeons.flatMap((d) => [...d.floors, d.bossFloor])]) {
     for (const [k, v] of Object.entries(q.lines)) push(`quest(${q.key}).lines.${k}`, v);

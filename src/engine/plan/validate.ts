@@ -72,7 +72,9 @@ function copyScanTargets(plan: Plan): Array<{ path: string; text: string }> {
   plan.quests.forEach((q, i) => scanQuest(q, `quests[${i}]`));
   plan.lines && push('lines.dayOpen', plan.lines.dayOpen);
   push('lines.closeDay', plan.lines.closeDay);
-  plan.lines.insights.forEach((t, i) => push(`lines.insights[${i}]`, t));
+  plan.lines.insights.forEach((t, i) =>
+    push(`lines.insights[${i}]`, typeof t === 'string' ? t : t.text),
+  );
   Object.entries(plan.lines.states).forEach(([k, v]) => push(`lines.states.${k}`, v));
   plan.questions.forEach((q, i) => {
     push(`questions[${i}].prompt`, q.prompt);

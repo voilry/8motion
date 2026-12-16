@@ -67,6 +67,23 @@ export const GATES = {
   shopCost: { rare: 15, epic: 40, legendary: 100 } as const,
 } as const;
 
+export const MARKET = {
+  /** Code-owned gold prices for the default utility stock (agent.md 11.4). */
+  price: {
+    streak_shield: 120,
+    quest_reroll: 60,
+    rest_pass: 150,
+    xp_boost: 80,
+    cooldown_lift: 50,
+  } as const,
+  /** Gold price of one shard in the shard-exchange listing. */
+  shardExchangeGold: 30,
+  /** Multiplier a used xp_boost applies to that day's quest xp. */
+  xpBoostMultiplier: 1.25,
+  /** Interrupt cooldown a fired interrupt sets (after-accept default). */
+  interruptCooldownOnFireMin: 45,
+} as const;
+
 export const MODES = {
   /** Target completion the AI plans toward. */
   targetCompletion: { standard: 0.75, hard: 0.6, no_mercy: 0.5 } as const,

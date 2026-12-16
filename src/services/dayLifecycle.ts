@@ -22,6 +22,7 @@ import { rankForLevel } from '../engine/economy/progression';
 import { appDayOf, addLocalDays, compareLocalDate, DEFAULT_BOUNDARY_HOUR } from '../engine/clock';
 import { logger } from './logger';
 import { activeOverride } from './overrides';
+import { restDays } from './market';
 
 export interface PenaltySummary {
   xpLost: number;
@@ -65,12 +66,14 @@ export function reconcileOnOpen(
   const lastOpened = p.lastOpenedDate;
 
   // --- 1. Gap detection -------------------------------------------------
+  const restDates = new Set(restDays(db));
   const gapDates: string[] = [];
   if (lastOpened && compareLocalDate(lastOpened, today) < 0) {
     let cursor = addLocalDays(lastOpened, 1);
     while (compareLocalDate(cursor, today) < 0) {
       const row = days.getByDate(cursor);
-      if (!row || !CLOSED_STATES.has(row.state)) {
+      // A day covered by a used rest pass counts as rest, never as missed.
+      if ((!row || !CLOSED_STATES.has(row.state)) && !restDates.has(cursor)) {
         gapDates.push(cursor);
       }
       cursor = addLocalDays(cursor, 1);

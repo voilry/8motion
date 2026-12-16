@@ -52,7 +52,9 @@ describe('loadDayBoard', () => {
     const b = board(db);
     expect(b.dungeonName).toBe('The Morning Deep');
     expect(b.dungeonRank).toBe('D');
-    expect(b.insight).toBe('Your best output follows your worst mornings');
+    // Evidence gate (T7.8): the fixture insight claims ≥1 completion, and
+    // none has happened yet on a fresh board.
+    expect(b.insight).toBeNull();
 
     const vis = visibleQuests(b);
     expect(vis.map((q) => q.kind)).toEqual(['setup', 'normal', 'normal']);

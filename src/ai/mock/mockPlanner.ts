@@ -193,7 +193,12 @@ export function generateMockPlan(options: MockPlanOptions): Plan {
   const lines = {
     dayOpen: PERSONA_DAY_OPEN[persona],
     closeDay: PERSONA_CLOSE[persona],
-    insights: ['Your best output follows your worst mornings'],
+    insights: [
+      {
+        text: 'The first completed quest is behind you; the rest are lighter.',
+        evidence: { kind: 'total_completions_gte' as const, count: 1 },
+      },
+    ],
     states: { streak_kept: 'The chain holds.' },
   };
 
