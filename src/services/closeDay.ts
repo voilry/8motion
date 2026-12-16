@@ -49,7 +49,7 @@ export interface CloseDayResult {
 export function closeDayFor(
   db: SqlDatabase,
   date: string,
-  opts: { debrief?: DebriefInput; now?: number } = {},
+  opts: { debrief?: DebriefInput; now?: number; rng?: () => number } = {},
 ): CloseDayResult {
   const now = opts.now ?? Date.now();
   const days = new DaysRepo(db);
@@ -93,7 +93,7 @@ export function closeDayFor(
 
   const progress = new ProgressRepo(db).get();
   const ledger = new LedgerRepo(db);
-  const engine = createEngine({ now: () => now });
+  const engine = createEngine({ now: () => now, ...(opts.rng ? { rng: opts.rng } : {}) });
   const {
     state,
     ledger: ledgerEntries,

@@ -144,8 +144,9 @@ describe('closeDayFor day effects (T7.5)', () => {
     new InventoryRepo(boosted).add('xp_boost', 1);
     applyInventoryItem(boosted, 'xp_boost', DATE, { now: T0 });
 
-    const base = closeDayFor(plain, DATE, { now: T0 + 3600_000 });
-    const lifted = closeDayFor(boosted, DATE, { now: T0 + 3600_000 });
+    const deterministic = () => 0.5;
+    const base = closeDayFor(plain, DATE, { now: T0 + 3600_000, rng: deterministic });
+    const lifted = closeDayFor(boosted, DATE, { now: T0 + 3600_000, rng: deterministic });
     expect(base.completed).toBe(1);
     expect(lifted.completed).toBe(1);
     expect(base.xpEarned).toBeGreaterThan(0);

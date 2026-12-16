@@ -114,6 +114,8 @@ export default function GateScreen() {
     }
     setResult(pulled);
     applyDeltas({ keys: -3, shards: pulled.shardsAwarded });
+    // The pool may be exhausted after this pull; reflect it for the next hold.
+    setCanPull(gateStatus(getDatabase()).poolSize != null);
     setPhase('leak');
     // Light leaks in the incoming rarity color before the user knows it.
     const anticipation = reduceMotion ? 200 : ANTICIPATION[pulled.rarity] ?? 350;
@@ -158,7 +160,9 @@ export default function GateScreen() {
     leak.value = 0;
     contract.value = 1;
     const db = getDatabase();
-    setPityLine(gateStatus(db).pityLine);
+    const status = gateStatus(db);
+    setPityLine(status.pityLine);
+    setCanPull(status.poolSize != null);
   };
 
   // Duplicate dissolve: the shape melts into the shard numeral (15.8).
