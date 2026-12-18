@@ -1392,6 +1392,9 @@ Done: Local Android Expo module + typed JS facade; category-only usage digest;
   Clean prebuild contains watcher components, Health permissions/delegate and
   ProGuard rules; autolinking resolves system-eyes. 564 tests / 66 suites,
   29 host-Kotlin checks, lint/types/design/memory checks and 14-day sim green.
+CI follow-up: Expo's expected SDK 58 patches advanced; aligned exactly the
+  seven reported packages (jest-expo remains a devDependency), doctor 20/20,
+  full verify and clean prebuild green again.
 Decisions made (ids): D-064..D-068
 Problems / blockers:
   - No Android SDK/emulator/device on host: the Android/Expo Kotlin layer was
