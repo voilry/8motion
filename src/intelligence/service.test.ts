@@ -6,6 +6,14 @@ import type { IndexSource, TextEmbedder } from './types';
 
 const NOW = new Date(2026, 11, 18, 12).getTime();
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 function fakeModel(version = 'fixture-model-v1'): TextEmbedder {
   return {
     modelVersion: version,
@@ -110,6 +118,45 @@ describe('OnDeviceIntelligence', () => {
     expect(item.modelVersion).toBe(LEXICAL_MODEL_VERSION);
     expect(errors).toHaveLength(1);
     expect((await intelligence.search('knee felt off', 1))[0]?.sourceId).toBe('scratch/note.md');
+  });
+
+  it('revalidates a slow native result after a concurrent failure switches to lexical', async () => {
+    const db = freshTestDb();
+    const slow = deferred<Float32Array>();
+    const started = deferred<void>();
+    const intelligence = createIntelligence({
+      db,
+      loadEmbedder: async () => ({
+        modelVersion: 'racy-model',
+        embed: async (text) => {
+          if (text === 'slow note') {
+            started.resolve();
+            return slow.promise;
+          }
+          if (text === 'failing note') throw new Error('native inference failed');
+          return lexicalVector(text);
+        },
+      }),
+    });
+
+    const slowWrite = intelligence.indexText('note', 'slow', 'slow note');
+    await started.promise;
+    await intelligence.indexText('note', 'failed', 'failing note');
+    slow.resolve(lexicalVector('slow note'));
+    await slowWrite;
+
+    const rows = db.all<{ model_version: string }>('SELECT model_version FROM embeddings');
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.model_version === LEXICAL_MODEL_VERSION)).toBe(true);
+    expect(
+      db.first<{ value: string }>("SELECT value FROM meta WHERE key = 'intelligence_model_version'")
+        ?.value,
+    ).toBe(LEXICAL_MODEL_VERSION);
+    expect(
+      (await intelligence.search('slow note', 5, { minScore: -1 })).every(
+        (hit) => hit.modelVersion === LEXICAL_MODEL_VERSION,
+      ),
+    ).toBe(true);
   });
 
   it('atomically rebuilds all sources when the model version changes', async () => {

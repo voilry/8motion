@@ -139,13 +139,14 @@ describe('runNightlyPlan', () => {
     expect(run?.status).toBe('fallback');
   });
 
-  it('puts tagged digest context and relevant retrieved memory into the provider prompt', async () => {
+  it('puts a same-day close, tags and relevant retrieved memory into the provider prompt', async () => {
     const { db, fsMemory } = await setup();
     const days = new DaysRepo(db);
-    days.ensure('2026-12-12');
-    days.markClosed('2026-12-12', {
+    // Complete Day closes and plans while the app-day is still today.
+    days.ensure('2026-12-13');
+    days.markClosed('2026-12-13', {
       state: 'closed',
-      closedAt: now.getTime() - 86400000,
+      closedAt: now.getTime() - 3600000,
       debriefJson: JSON.stringify({ mood: 'off', note: 'ran 3k, knee felt off' }),
     });
     await fsMemory.write(

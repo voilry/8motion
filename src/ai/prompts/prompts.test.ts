@@ -36,7 +36,9 @@ describe('frozen prefix', () => {
   it('is byte-stable across runs (pinned hash)', () => {
     // If this fails, the frozen prefix changed — update FROZEN_BASE only with
     // intent, and re-pin the hash. This is the prompt-cache contract.
-    expect(FROZEN_BASE_SHA256).toBe('f4fd26ef87b79e08fac3f942e71b87a91bb26c3fead396d30beb652c44d710e9');
+    expect(FROZEN_BASE_SHA256).toBe(
+      'f4fd26ef87b79e08fac3f942e71b87a91bb26c3fead396d30beb652c44d710e9',
+    );
     expect(stablePrefixSha256('default', 'standard')).toBe(
       '127edd5578aafd90a024368b9205eb08118b678609551ca9407266c9454b8435',
     );
@@ -78,7 +80,11 @@ describe('buildUserMessage', () => {
   };
 
   it('assembles the variable sections in order', () => {
-    const msg = buildUserMessage({ ...base, digest: 'went well', snippets: [{ path: 'user/patterns.md', excerpt: 'morning person' }] });
+    const msg = buildUserMessage({
+      ...base,
+      digest: 'went well',
+      snippets: [{ path: 'user/patterns.md', excerpt: 'morning person' }],
+    });
     const task = msg.indexOf('# Task');
     const map = msg.indexOf('# MAP');
     const snap = msg.indexOf('# State snapshot');
@@ -98,9 +104,26 @@ describe('buildUserMessage', () => {
     expect(msg).not.toContain('# Extra context');
   });
 
+  it('drops optional snippets rather than overflowing an otherwise valid prompt', () => {
+    const baseline = buildUserMessage({ ...base, digest: 'x'.repeat(23_000) });
+    const padding = 24_000 - baseline.length - 10;
+    const input = { ...base, digest: 'x'.repeat(23_000 + padding) };
+    const withoutSnippets = buildUserMessage(input);
+    expect(withoutSnippets).toHaveLength(23_990);
+
+    const withSnippets = buildUserMessage({
+      ...input,
+      snippets: [{ path: 'user/patterns.md', excerpt: 'x'.repeat(700) }],
+    });
+    expect(withSnippets).toBe(withoutSnippets);
+    expect(withSnippets).not.toContain('# Retrieved memory');
+  });
+
   it('throws when the message exceeds the cap (under-compaction guard)', () => {
     expect(() => buildUserMessage({ ...base, snapshot: 'x'.repeat(25_000) })).toThrow(/Compact/);
-    expect(() => buildUserMessage({ ...base, snapshot: 'x'.repeat(25_000), maxChars: 100_000 })).not.toThrow();
+    expect(() =>
+      buildUserMessage({ ...base, snapshot: 'x'.repeat(25_000), maxChars: 100_000 }),
+    ).not.toThrow();
   });
 });
 

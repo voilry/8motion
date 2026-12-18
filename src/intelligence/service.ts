@@ -65,6 +65,21 @@ export class OnDeviceIntelligence implements Intelligence {
     return this.backendPromise;
   }
 
+  private async isCurrentVersion(modelVersion: string): Promise<boolean> {
+    const backend = await this.resolveBackend();
+    return (
+      backend.modelVersion === modelVersion &&
+      this.repo.currentVersion(EMBEDDING_VERSION_META_KEY) === modelVersion
+    );
+  }
+
+  private shouldRestartLexical(backend: TextEmbedder): boolean {
+    return (
+      backend.modelVersion !== LEXICAL_MODEL_VERSION &&
+      (this.forceLexical || this.deps.enabled?.() === false)
+    );
+  }
+
   private async sources(): Promise<IndexSource[]> {
     return this.deps.sources
       ? this.deps.sources()
@@ -75,13 +90,20 @@ export class OnDeviceIntelligence implements Intelligence {
     const sources = await this.sources();
     const now = this.deps.now?.() ?? Date.now();
     let backend = initialBackend;
-    let embedded: { item: IndexedEmbedding; vector: Float32Array }[] = [];
+    const embedded: { item: IndexedEmbedding; vector: Float32Array }[] = [];
 
+    if (this.shouldRestartLexical(backend)) {
+      this.activateLexical();
+      return this.performReindex(lexicalEmbedder);
+    }
     for (const source of sources) {
       const text = source.text.trim();
       if (!text) continue;
       try {
         const vector = await backend.embed(text);
+        // Another operation may have failed and switched the active backend
+        // while this native call was pending. Never commit its stale result.
+        if (this.shouldRestartLexical(backend)) return this.performReindex(lexicalEmbedder);
         embedded.push({
           item: {
             sourceType: source.sourceType,
@@ -97,13 +119,12 @@ export class OnDeviceIntelligence implements Intelligence {
           this.report(error);
           continue;
         }
-        // Restart in one vector space; no partially-miniLM rebuild can commit.
         this.activateLexical(error);
         backend = lexicalEmbedder;
-        embedded = [];
         return this.performReindex(backend);
       }
     }
+    if (this.shouldRestartLexical(backend)) return this.performReindex(lexicalEmbedder);
 
     const previous = this.repo.replaceAll(
       embedded,
@@ -161,21 +182,21 @@ export class OnDeviceIntelligence implements Intelligence {
   }
 
   private async embedVersioned(text: string): Promise<VersionedVector> {
-    let backend = await this.readyBackend();
-    const cached = this.cachedVector(backend.modelVersion, text);
-    if (cached) return cached;
-    try {
-      const embedded = { vector: await backend.embed(text), modelVersion: backend.modelVersion };
-      this.cacheVector(backend.modelVersion, text, embedded);
-      return embedded;
-    } catch (error) {
-      if (backend.modelVersion === LEXICAL_MODEL_VERSION) throw error;
-      this.activateLexical(error);
-      backend = await this.readyBackend();
-      const embedded = { vector: await backend.embed(text), modelVersion: backend.modelVersion };
-      this.cacheVector(backend.modelVersion, text, embedded);
-      return embedded;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const backend = await this.readyBackend();
+      const cached = this.cachedVector(backend.modelVersion, text);
+      if (cached && (await this.isCurrentVersion(cached.modelVersion))) return cached;
+      try {
+        const embedded = { vector: await backend.embed(text), modelVersion: backend.modelVersion };
+        if (!(await this.isCurrentVersion(embedded.modelVersion))) continue;
+        this.cacheVector(backend.modelVersion, text, embedded);
+        return embedded;
+      } catch (error) {
+        if (backend.modelVersion === LEXICAL_MODEL_VERSION) throw error;
+        this.activateLexical(error);
+      }
     }
+    throw new Error('Embedding backend changed repeatedly; try again.');
   }
 
   async prepare(): Promise<void> {
@@ -195,44 +216,54 @@ export class OnDeviceIntelligence implements Intelligence {
     const clean = text.trim();
     if (!clean) throw new Error('Cannot index empty text.');
     if (!sourceId.trim()) throw new Error('Cannot index without a source id.');
-    const embedded = await this.embedVersioned(clean);
-    const item: IndexedEmbedding = {
-      sourceType,
-      sourceId,
-      text: clean,
-      createdAt: createdAt ?? this.deps.now?.() ?? Date.now(),
-      modelVersion: embedded.modelVersion,
-    };
-    this.repo.upsert(item, embedded.vector);
-    return item;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const embedded = await this.embedVersioned(clean);
+      // No await exists between this check and upsert: the version cannot
+      // change again before the synchronous SQLite transaction commits.
+      if (!(await this.isCurrentVersion(embedded.modelVersion))) continue;
+      const item: IndexedEmbedding = {
+        sourceType,
+        sourceId,
+        text: clean,
+        createdAt: createdAt ?? this.deps.now?.() ?? Date.now(),
+        modelVersion: embedded.modelVersion,
+      };
+      this.repo.upsert(item, embedded.vector);
+      return item;
+    }
+    throw new Error('Embedding backend changed repeatedly; text was not indexed.');
   }
 
   async search(query: string, k = 5, filter: SearchFilter = {}): Promise<SearchHit[]> {
     if (!query.trim() || k <= 0) return [];
-    const embedded = await this.embedVersioned(query);
-    const lexical = embedded.modelVersion === LEXICAL_MODEL_VERSION;
-    const hits = this.repo
-      .list(embedded.modelVersion, filter)
-      .map((row) => ({
-        sourceType: row.sourceType,
-        sourceId: row.sourceId,
-        text: row.text,
-        createdAt: row.createdAt,
-        modelVersion: row.modelVersion,
-        score: lexical
-          ? lexicalCompare(query, row.text)
-          : vectorCosine(embedded.vector, row.vector),
-      }))
-      .filter(
-        (row) =>
-          Number.isFinite(row.score) &&
-          row.score >= (filter.minScore ?? (lexical ? 0.000001 : 0.1)),
-      )
-      .sort(
-        (a, b) =>
-          b.score - a.score || b.createdAt - a.createdAt || a.sourceId.localeCompare(b.sourceId),
-      );
-    return hits.slice(0, Math.min(1000, Math.floor(k)));
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const embedded = await this.embedVersioned(query);
+      if (!(await this.isCurrentVersion(embedded.modelVersion))) continue;
+      const lexical = embedded.modelVersion === LEXICAL_MODEL_VERSION;
+      const hits = this.repo
+        .list(embedded.modelVersion, filter)
+        .map((row) => ({
+          sourceType: row.sourceType,
+          sourceId: row.sourceId,
+          text: row.text,
+          createdAt: row.createdAt,
+          modelVersion: row.modelVersion,
+          score: lexical
+            ? lexicalCompare(query, row.text)
+            : vectorCosine(embedded.vector, row.vector),
+        }))
+        .filter(
+          (row) =>
+            Number.isFinite(row.score) &&
+            row.score >= (filter.minScore ?? (lexical ? 0.000001 : 0.1)),
+        )
+        .sort(
+          (a, b) =>
+            b.score - a.score || b.createdAt - a.createdAt || a.sourceId.localeCompare(b.sourceId),
+        );
+      return hits.slice(0, Math.min(1000, Math.floor(k)));
+    }
+    throw new Error('Embedding backend changed repeatedly; search was not run.');
   }
 
   async similarityToRecent(
@@ -277,7 +308,10 @@ export class OnDeviceIntelligence implements Intelligence {
         tagger = new PrototypeTagger((value) => backend.embed(value));
         this.taggers.set(backend.modelVersion, tagger);
       }
-      return await tagger.tag(text);
+      const tags = await tagger.tag(text);
+      if (await this.isCurrentVersion(backend.modelVersion)) return tags;
+      await this.readyBackend();
+      return keywordTags(text);
     } catch (error) {
       this.activateLexical(error);
       await this.readyBackend();

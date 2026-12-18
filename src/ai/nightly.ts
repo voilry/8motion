@@ -201,7 +201,7 @@ function latestClosedDate(db: SqlDatabase, today: string): string | null {
   return (
     db.first<{ local_date: string }>(
       `SELECT local_date FROM days
-       WHERE local_date < ? AND state IN ('closed', 'auto_closed')
+       WHERE local_date <= ? AND state IN ('closed', 'auto_closed')
        ORDER BY local_date DESC LIMIT 1`,
       [today],
     )?.local_date ?? null

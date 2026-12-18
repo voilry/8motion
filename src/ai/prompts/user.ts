@@ -38,9 +38,7 @@ export function buildUserMessage(input: UserMessageInput): string {
     sections.push(`# Recent digest\n${input.digest.trim()}`);
   }
   if (input.snippets?.length) {
-    const body = input.snippets
-      .map((s) => `## ${s.path}\n${s.excerpt.trim()}`)
-      .join('\n\n');
+    const body = input.snippets.map((s) => `## ${s.path}\n${s.excerpt.trim()}`).join('\n\n');
     sections.push(`# Retrieved memory\n${body}`);
   }
   if (input.extraContext?.trim()) {
@@ -48,6 +46,11 @@ export function buildUserMessage(input: UserMessageInput): string {
   }
 
   const out = sections.join('\n\n');
+  if (out.length > maxChars && input.snippets?.length) {
+    // Retrieval is optional evidence, never a reason to discard an otherwise
+    // valid planning prompt and force the fallback generator.
+    return buildUserMessage({ ...input, snippets: undefined });
+  }
   if (out.length > maxChars) {
     throw new Error(
       `User message is ${out.length} chars (cap ${maxChars}). Compact the snapshot/digest before sending.`,
