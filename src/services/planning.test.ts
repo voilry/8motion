@@ -6,6 +6,7 @@ import { planDateAfterClose } from './planning';
 jest.mock('../ai/nightly', () => ({ runNightlyPlan: jest.fn() }));
 jest.mock('./provider', () => ({ configuredProvider: jest.fn() }));
 jest.mock('./memoryFs', () => ({ createExpoMemoryFs: jest.fn() }));
+jest.mock('../intelligence/runtime', () => ({ nativeIntelligence: jest.fn() }));
 
 describe('planDateAfterClose', () => {
   it('plans tomorrow after closing the current day', () => {

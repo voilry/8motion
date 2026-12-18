@@ -1,13 +1,45 @@
 /**
  * Tiny lexical similarity (cosine over term frequencies).
- * Stand-in for the on-device embedding model until Phase 9 lands;
- * also the permanent fallback when the model can't load (agent.md 13).
+ * Permanent fallback when the on-device model is disabled or cannot load
+ * (agent.md 13), and the synchronous validator's baseline.
  */
 
 const STOPWORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'for', 'from', 'has',
-  'have', 'he', 'her', 'his', 'i', 'in', 'is', 'it', 'its', 'of', 'on', 'or',
-  'she', 'that', 'the', 'their', 'this', 'to', 'was', 'will', 'with', 'you', 'your',
+  'a',
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'but',
+  'by',
+  'for',
+  'from',
+  'has',
+  'have',
+  'he',
+  'her',
+  'his',
+  'i',
+  'in',
+  'is',
+  'it',
+  'its',
+  'of',
+  'on',
+  'or',
+  'she',
+  'that',
+  'the',
+  'their',
+  'this',
+  'to',
+  'was',
+  'will',
+  'with',
+  'you',
+  'your',
 ]);
 
 export function tokenize(text: string): string[] {

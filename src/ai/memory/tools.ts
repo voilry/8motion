@@ -3,7 +3,7 @@
  *
  *   read_file      read all or one section; records the read for write gating
  *   write_patch    create / replace_section / append_section / compact
- *   search_memory  lexical search across the tree (semantic search lands in P9)
+ *   search_memory  semantic index when supplied, with lexical file fallback
  *   log_decision   append to ops/decisions.log (rolling 30)
  *
  * Hard rules enforced here, not in the prompt:
@@ -38,6 +38,8 @@ export interface MemoryToolContext {
   readLog: Set<string>;
   /** Optional run id, attached to decision-log entries. */
   runId?: string;
+  /** Phase 9 semantic index; lexical file search remains the fallback. */
+  semanticSearch?: (query: string, limit: number) => Promise<SearchHit[]>;
 }
 
 export function createMemoryToolContext(fs: MemoryFs, runId?: string): MemoryToolContext {
@@ -110,6 +112,14 @@ export async function search_memory(
   query: string,
   limit = 5,
 ): Promise<SearchHit[]> {
+  if (ctx.semanticSearch) {
+    try {
+      const hits = await ctx.semanticSearch(query, limit);
+      if (hits.length > 0) return hits;
+    } catch {
+      // The source files remain available through lexical search below.
+    }
+  }
   const terms = query
     .toLowerCase()
     .split(/[^a-z0-9_']+/)

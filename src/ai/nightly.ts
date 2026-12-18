@@ -1,9 +1,10 @@
 /**
  * Nightly planning orchestrator (agent.md T4.5).
  *
- * Flow: lock → build prompt (frozen prefix + persona/mode + snapshot/digest/
- * MAP) → agent loop with memory tools + submit_plan → validate → persist
- * (fallback plan on any failure) → ai_runs + decision-log bookkeeping.
+ * Flow: lock → index/tag/retrieve → build prompt (frozen prefix + persona/mode
+ * + snapshot/digest/MAP/snippets) → agent loop with memory tools + submit_plan
+ * → semantic/lexical validation → persist + index quests (fallback plan on any
+ * failure) → ai_runs + decision-log bookkeeping.
  */
 import type { SqlDatabase } from '../data/db/driver';
 import { SettingsRepo } from '../data/repositories/settings';
@@ -24,6 +25,7 @@ import {
   search_memory,
   log_decision,
   type MemoryToolContext,
+  type SearchHit as MemorySearchHit,
 } from './memory/tools';
 import type { MemoryFs } from './memory/fs';
 import { parsePlan } from '../engine/plan/schema';
@@ -39,6 +41,15 @@ import type { LocalDate, Plan } from '../engine/types';
 import { regenerateMap } from './memory/map';
 import { collectDigestSignals } from '../services/digestSignals';
 import { syncSystemEyes } from '../services/nativeWatch';
+import type { Intelligence } from '../intelligence/types';
+import {
+  buildStoredDayDigest,
+  indexCompiledQuests,
+  indexDayDebrief,
+  recentQuestSummaries,
+  collectIndexSources,
+} from '../intelligence/indexing';
+import { validatePlanWithIntelligence } from '../intelligence/validator';
 
 export interface NightlyDeps {
   db: SqlDatabase;
@@ -52,6 +63,8 @@ export interface NightlyDeps {
   forDates?: LocalDate[];
   /** Overrides the digest text (tests, and the Phase 5 close-day path). */
   digestText?: string;
+  /** Optional native adapter; tests and host simulations retain lexical behavior. */
+  intelligence?: Intelligence;
   /** Extra validation-retry rounds after the first attempt. Default 2. */
   maxRetries?: number;
 }
@@ -184,6 +197,17 @@ const cleanInline = (value: unknown, max: number): string =>
     .trim()
     .slice(0, max);
 
+function latestClosedDate(db: SqlDatabase, today: string): string | null {
+  return (
+    db.first<{ local_date: string }>(
+      `SELECT local_date FROM days
+       WHERE local_date < ? AND state IN ('closed', 'auto_closed')
+       ORDER BY local_date DESC LIMIT 1`,
+      [today],
+    )?.local_date ?? null
+  );
+}
+
 function defaultDigest(db: SqlDatabase, today: string): string {
   const days = new DaysRepo(db);
   let missed = 0;
@@ -221,6 +245,9 @@ function defaultDigest(db: SqlDatabase, today: string): string {
       }
     }
   }
+  const closedDate = latestClosedDate(db, today);
+  const latestDigest = closedDate ? buildStoredDayDigest(db, closedDate) : null;
+  if (latestDigest) lines.push(latestDigest);
   return lines.join('\n');
 }
 
@@ -240,12 +267,21 @@ async function persistValidated(
   plan: Plan,
   seed: string | undefined,
   now: Date,
+  intelligence?: Intelligence,
 ): Promise<string> {
   const compiled = compilePlan(plan, {
     now: now.getTime(),
     seed: seed ?? `nightly-${now.getTime()}`,
   });
   new PlansRepo(db).insertCompiled(plan, compiled);
+  if (intelligence) {
+    try {
+      await indexCompiledQuests(intelligence, plan, compiled);
+    } catch (error) {
+      // The compiled plan is source of truth; an index can always be rebuilt.
+      logger.warn('intelligence', 'quest indexing failed', { error: String(error) });
+    }
+  }
   try {
     await syncSystemEyes(db, now);
   } catch (error) {
@@ -304,6 +340,27 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     } catch {
       logger.warn('nightly', 'MAP.md unreadable; continuing without it');
     }
+    if (deps.intelligence) {
+      try {
+        const closedDate = latestClosedDate(db, today);
+        if (closedDate) await indexDayDebrief(db, deps.intelligence, closedDate);
+        // Memory writes from the previous run are refreshed before retrieval;
+        // unchanged quest history is not needlessly re-embedded every night.
+        const sources = await collectIndexSources(db, deps.fs);
+        for (const source of sources.filter((entry) => entry.sourceType === 'note')) {
+          await deps.intelligence.indexText(
+            source.sourceType,
+            source.sourceId,
+            source.text,
+            source.createdAt,
+          );
+        }
+      } catch (error) {
+        logger.warn('intelligence', 'pre-nightly indexing failed; using available index', {
+          error: String(error),
+        });
+      }
+    }
     const baseDigest = deps.digestText ?? defaultDigest(db, today);
     let digest = baseDigest;
     try {
@@ -320,9 +377,38 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
       (forDates.length > 1
         ? ' Set day on every dungeon, standalone quest, sealed event and question; every date needs independent content within the daily budgets.'
         : '');
-    const baseMessage = buildUserMessage({ task, map, snapshot, digest });
+    let snippets: { path: string; excerpt: string }[] = [];
+    if (deps.intelligence) {
+      try {
+        const hits = await deps.intelligence.search(`${task}\n${digest}`, 5, {
+          sourceTypes: ['note', 'debrief', 'digest'],
+        });
+        snippets = hits.map((hit) => ({
+          path: hit.sourceType === 'note' ? hit.sourceId : `${hit.sourceType}/${hit.sourceId}`,
+          excerpt: hit.text.trim().slice(0, 700),
+        }));
+      } catch (error) {
+        logger.warn('intelligence', 'nightly retrieval failed; continuing without snippets', {
+          error: String(error),
+        });
+      }
+    }
+    const baseMessage = buildUserMessage({ task, map, snapshot, digest, snippets });
 
     const memoryCtx = createMemoryToolContext(deps.fs, runId);
+    if (deps.intelligence) {
+      const intelligence = deps.intelligence;
+      memoryCtx.semanticSearch = async (query, limit): Promise<MemorySearchHit[]> => {
+        const hits = await intelligence.search(query, limit, {
+          sourceTypes: ['note', 'debrief', 'digest'],
+        });
+        return hits.map((hit) => ({
+          path: hit.sourceType === 'note' ? hit.sourceId : `${hit.sourceType}/${hit.sourceId}`,
+          score: hit.score,
+          excerpt: hit.text.trim().slice(0, 700),
+        }));
+      };
+    }
     const tools = memoryToolSpecs();
     const ctx = { memory: memoryCtx };
 
@@ -330,6 +416,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     let plan: Plan | null = null;
     let lastError = '';
     const maxAttempts = 1 + (deps.maxRetries ?? 2);
+    const recentQuests = recentQuestSummaries(db, forDates[0] ?? tomorrow);
 
     for (attempts = 1; attempts <= maxAttempts; attempts++) {
       const userMessage = feedback
@@ -346,14 +433,23 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
           terminalTool: 'submit_plan',
           maxSteps: 12,
           ctx,
-          validateTerminal: (args) => {
+          validateTerminal: async (args) => {
             const parsed = parsePlan(args);
             if (!parsed.success) {
               return { ok: false, errors: parsed.issues.map((i) => `${i.path}: ${i.message}`) };
             }
-            const checked = validatePlan(parsed.plan, {
+            const validationContext = {
               restedYesterday: restedYesterday(db, today),
-            });
+              recentQuestSummaries: recentQuests,
+            };
+            const checked = deps.intelligence
+              ? await validatePlanWithIntelligence(
+                  args,
+                  validationContext,
+                  deps.intelligence,
+                  now.getTime(),
+                )
+              : validatePlan(args, validationContext);
             if (!checked.ok) {
               return {
                 ok: false,
@@ -391,7 +487,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     }
 
     if (plan) {
-      const planId = await persistValidated(db, plan, deps.seed, now);
+      const planId = await persistValidated(db, plan, deps.seed, now, deps.intelligence);
       await afterglow(
         deps,
         runId,
@@ -405,7 +501,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
       now: now.getTime(),
       seed: deps.seed,
     });
-    const planId = await persistValidated(db, fallback, deps.seed, now);
+    const planId = await persistValidated(db, fallback, deps.seed, now, deps.intelligence);
     logger.warn('nightly', 'planning failed; used fallback plan', { lastError, runId });
     await afterglow(
       deps,
@@ -428,7 +524,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
         now: now.getTime(),
         seed: deps.seed,
       });
-      planId = await persistValidated(db, fallback, deps.seed, now);
+      planId = await persistValidated(db, fallback, deps.seed, now, deps.intelligence);
     } catch (fallbackErr) {
       logger.error('nightly', 'fallback failed too', { error: String(fallbackErr) });
     }

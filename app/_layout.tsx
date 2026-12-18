@@ -47,6 +47,8 @@ import { hydrateFromDatabase } from '@/state/hydrate';
 import { useSettingsStore } from '@/state/settingsStore';
 import { logger } from '@/services/logger';
 import { drainSystemEvents, syncSystemEyes } from '@/services/nativeWatch';
+import { prepareBundledModel } from '@/intelligence/nativeAssets';
+import { nativeIntelligence } from '@/intelligence/runtime';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -138,7 +140,22 @@ export default function RootLayout() {
               pendingCloseDate: null,
             }
           : reconcileOnOpen(db, now);
-        await ensureMemoryTree(createExpoMemoryFs());
+        const memoryFs = createExpoMemoryFs();
+        await ensureMemoryTree(memoryFs);
+        // Model copy/version maintenance is off the critical boot path. ORT
+        // remains lazy for onboarding; existing users rebuild in background.
+        void (async () => {
+          if (onboarding) await prepareBundledModel();
+          else await nativeIntelligence(db, memoryFs).prepare();
+        })().catch((error) => {
+          logger.warn(
+            'intelligence',
+            'background model preparation failed; lexical fallback remains available',
+            {
+              error: String(error),
+            },
+          );
+        });
         if (!onboarding) {
           sweepExpiredQuests(db);
           try {

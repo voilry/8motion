@@ -10,6 +10,7 @@ import { runNightlyPlan } from '../ai/nightly';
 import { addLocalDays, compareLocalDate } from '../engine/clock';
 import { configuredProvider } from './provider';
 import { createExpoMemoryFs } from './memoryFs';
+import { nativeIntelligence } from '../intelligence/runtime';
 
 export interface EnsurePlanResult {
   status: 'already_planned' | 'submitted' | 'fallback' | 'failed' | 'already_running';
@@ -50,10 +51,12 @@ export async function generatePlan(
   }
   if (missing.length !== dates.length) dates = missing;
   const provider = await configuredProvider(db);
+  const fs = createExpoMemoryFs();
   const result = await runNightlyPlan({
     db,
     provider: provider.client,
-    fs: createExpoMemoryFs(),
+    fs,
+    intelligence: nativeIntelligence(db, fs),
     now,
     forDates: dates,
   });

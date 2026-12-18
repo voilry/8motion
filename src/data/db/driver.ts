@@ -6,7 +6,7 @@
  * data layer is exercisable in Jest without a device.
  */
 
-export type SqlParam = string | number | null;
+export type SqlParam = string | number | Uint8Array | null;
 
 export interface SqlRunResult {
   changes: number;

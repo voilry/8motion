@@ -1,0 +1,11 @@
+export { createIntelligence, OnDeviceIntelligence } from './service';
+export { WordPieceTokenizer, parseVocab } from './tokenizer';
+export { createEmbedder } from './session';
+export { prepareBundledModel } from './nativeAssets';
+export { indexCompiledQuests, indexDayDebrief, buildStoredDayDigest } from './indexing';
+export { validatePlanWithIntelligence } from './validator';
+export { proposeCompactions, validateCompactionProposal } from './compaction';
+export { MODEL_VERSION, LEXICAL_MODEL_VERSION } from './model';
+export { keywordTags, PrototypeTagger, TAG_LABELS } from './tagger';
+export { vectorCosine, vectorToBytes, bytesToVector } from './vector';
+export type * from './types';

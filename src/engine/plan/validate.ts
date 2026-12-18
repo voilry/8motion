@@ -6,8 +6,8 @@
  * and the safety floor. Every issue carries a stable code so callers can
  * feed them back to the AI for a retry.
  *
- * Anti-repetition uses lexical cosine until the on-device model lands;
- * embeddings later, same interface.
+ * Anti-repetition accepts precomputed embedding maxima from the async Phase 9
+ * adapter and retains lexical cosine as the synchronous/failure fallback.
  */
 import { MODES, PLAN_BOUNDS } from '../constants';
 import type { Mode, PlannedQuest, Plan, Persona } from '../types';
@@ -31,6 +31,8 @@ export interface ValidatorContext extends SafetyContext {
   totalStats?: number;
   /** Quests from the lookback window, for anti-repetition. */
   recentQuestSummaries?: string[];
+  /** Precomputed embedding maxima keyed by quest path (the async Phase 9 adapter). */
+  questSimilarityScores?: Readonly<Record<string, number>>;
 }
 
 export interface ValidationResult {
@@ -48,7 +50,20 @@ const issue = (code: string, path: string, message: string): ValidationIssue => 
 });
 
 function allQuests(plan: Plan): PlannedQuest[] {
-  return [...plan.dungeons.flatMap((d) => [...d.floors, d.bossFloor]), ...plan.quests];
+  return planQuestEntries(plan).map((entry) => entry.quest);
+}
+
+export function planQuestEntries(plan: Plan): { quest: PlannedQuest; path: string }[] {
+  return [
+    ...plan.dungeons.flatMap((dungeon, dungeonIndex) => [
+      ...dungeon.floors.map((quest, floorIndex) => ({
+        quest,
+        path: `dungeons[${dungeonIndex}].floors[${floorIndex}]`,
+      })),
+      { quest: dungeon.bossFloor, path: `dungeons[${dungeonIndex}].bossFloor` },
+    ]),
+    ...plan.quests.map((quest, index) => ({ quest, path: `quests[${index}]` })),
+  ];
 }
 
 function copyScanTargets(plan: Plan): Array<{ path: string; text: string }> {
@@ -462,21 +477,33 @@ export function validatePlan(input: unknown, ctx: ValidatorContext = {}): Valida
     );
   }
 
-  // --- Anti-repetition (lexical stand-in for embeddings) --------------------------
-  if (ctx.recentQuestSummaries && ctx.recentQuestSummaries.length > 0) {
-    for (const q of quests) {
-      const candidate = normalizeForSimilarity(`${q.title} ${q.objective}`);
-      for (const recent of ctx.recentQuestSummaries) {
-        const sim = cosineSimilarity(candidate, normalizeForSimilarity(recent));
-        if (sim >= PLAN_BOUNDS.antiRepetitionCosineMax) {
-          issues.push(
-            issue(
-              'ANTI_REPETITION',
-              `quest(${q.key})`,
-              `Quest too similar to something from the recent past (cosine ${sim.toFixed(2)} ≥ ${PLAN_BOUNDS.antiRepetitionCosineMax}).`,
-            ),
-          );
-        }
+  // --- Anti-repetition (embeddings, with lexical fallback) ------------------------
+  for (const { quest: q, path } of planQuestEntries(plan)) {
+    const precomputed = ctx.questSimilarityScores?.[path];
+    if (precomputed !== undefined) {
+      if (precomputed >= PLAN_BOUNDS.antiRepetitionCosineMax) {
+        issues.push(
+          issue(
+            'ANTI_REPETITION',
+            `quest(${q.key})`,
+            `Quest too similar to something from the recent past (cosine ${precomputed.toFixed(2)} ≥ ${PLAN_BOUNDS.antiRepetitionCosineMax}).`,
+          ),
+        );
+      }
+      continue;
+    }
+    if (!ctx.recentQuestSummaries || ctx.recentQuestSummaries.length === 0) continue;
+    const candidate = normalizeForSimilarity(`${q.title} ${q.objective}`);
+    for (const recent of ctx.recentQuestSummaries) {
+      const sim = cosineSimilarity(candidate, normalizeForSimilarity(recent));
+      if (sim >= PLAN_BOUNDS.antiRepetitionCosineMax) {
+        issues.push(
+          issue(
+            'ANTI_REPETITION',
+            `quest(${q.key})`,
+            `Quest too similar to something from the recent past (cosine ${sim.toFixed(2)} ≥ ${PLAN_BOUNDS.antiRepetitionCosineMax}).`,
+          ),
+        );
       }
     }
   }

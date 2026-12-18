@@ -5,6 +5,8 @@ import { runNightlyPlan } from './nightly';
 import { VALID_PLAN } from '../engine/plan/fixtures';
 import type { ChatRequest, ChatResult } from './provider/types';
 import { ProviderError } from './provider/types';
+import { createIntelligence } from '../intelligence/service';
+import { DaysRepo } from '../data/repositories/days';
 
 const usage = { promptTokens: 10, completionTokens: 5, totalTokens: 15 };
 const resultOf = (partial: Partial<ChatResult>): ChatResult => ({
@@ -50,7 +52,10 @@ describe('runNightlyPlan', () => {
   it('submits a valid plan, persists it, logs the run and updates MAP', async () => {
     const { db, fsMemory } = await setup();
     const provider = scriptedProvider([
-      { toolCalls: [toolCall('read_file', { path: 'user/patterns.md' })], finishReason: 'tool_calls' },
+      {
+        toolCalls: [toolCall('read_file', { path: 'user/patterns.md' })],
+        finishReason: 'tool_calls',
+      },
       { toolCalls: [toolCall('submit_plan', VALID_PLAN)], finishReason: 'tool_calls' },
     ]);
 
@@ -104,7 +109,9 @@ describe('runNightlyPlan', () => {
     expect(provider.calls).toHaveLength(2);
     // The second request must carry the validator feedback in the transcript.
     const secondMessages = provider.calls[1]!.messages;
-    const feedback = secondMessages.find((m) => typeof m.content === 'string' && m.content.includes('planId'));
+    const feedback = secondMessages.find(
+      (m) => typeof m.content === 'string' && m.content.includes('planId'),
+    );
     expect(feedback).toBeTruthy();
   });
 
@@ -122,12 +129,54 @@ describe('runNightlyPlan', () => {
     });
 
     expect(out.status).toBe('fallback');
-    const plan = db.first<{ source: string }>('SELECT source FROM plans ORDER BY created_at DESC LIMIT 1');
+    const plan = db.first<{ source: string }>(
+      'SELECT source FROM plans ORDER BY created_at DESC LIMIT 1',
+    );
     expect(plan?.source).toBe('fallback');
     const run = db.first<{ status: string; error: string | null }>(
       "SELECT status, error FROM ai_runs WHERE kind = 'nightly'",
     );
     expect(run?.status).toBe('fallback');
+  });
+
+  it('puts tagged digest context and relevant retrieved memory into the provider prompt', async () => {
+    const { db, fsMemory } = await setup();
+    const days = new DaysRepo(db);
+    days.ensure('2026-12-12');
+    days.markClosed('2026-12-12', {
+      state: 'closed',
+      closedAt: now.getTime() - 86400000,
+      debriefJson: JSON.stringify({ mood: 'off', note: 'ran 3k, knee felt off' }),
+    });
+    await fsMemory.write(
+      'user/patterns.md',
+      '<!-- description: observed patterns -->\nKnee pain changes which running plan is appropriate.',
+    );
+    const provider = scriptedProvider([
+      { toolCalls: [toolCall('submit_plan', VALID_PLAN)], finishReason: 'tool_calls' },
+    ]);
+    const intelligence = createIntelligence({
+      db,
+      fs: fsMemory,
+      enabled: () => false,
+      now: () => now.getTime(),
+    });
+
+    const out = await runNightlyPlan({
+      db,
+      provider,
+      fs: fsMemory,
+      intelligence,
+      now,
+      seed: 'semantic',
+    });
+
+    expect(out.status).toBe('submitted');
+    const prompt = provider.calls[0]?.messages[1]?.content;
+    expect(typeof prompt).toBe('string');
+    expect(prompt).toContain('note_tags: fatigue, injury');
+    expect(prompt).toContain('# Retrieved memory');
+    expect(prompt).toContain('Knee pain changes which running plan is appropriate.');
   });
 
   it('refuses to start while another nightly run holds the lock', async () => {
@@ -139,7 +188,14 @@ describe('runNightlyPlan', () => {
     const provider = scriptedProvider([
       { toolCalls: [toolCall('submit_plan', VALID_PLAN)], finishReason: 'tool_calls' },
     ]);
-    const out = await runNightlyPlan({ db, provider, fs: fsMemory, now, seed: 's', digestText: 'days_missed: 0' });
+    const out = await runNightlyPlan({
+      db,
+      provider,
+      fs: fsMemory,
+      now,
+      seed: 's',
+      digestText: 'days_missed: 0',
+    });
     expect(out.status).toBe('already_running');
     expect(provider.calls).toHaveLength(0);
   });
@@ -153,7 +209,14 @@ describe('runNightlyPlan', () => {
     const provider = scriptedProvider([
       { toolCalls: [toolCall('submit_plan', VALID_PLAN)], finishReason: 'tool_calls' },
     ]);
-    const out = await runNightlyPlan({ db, provider, fs: fsMemory, now, seed: 's', digestText: 'days_missed: 0' });
+    const out = await runNightlyPlan({
+      db,
+      provider,
+      fs: fsMemory,
+      now,
+      seed: 's',
+      digestText: 'days_missed: 0',
+    });
     expect(out.status).toBe('submitted');
     const stale = db.first<{ status: string }>("SELECT status FROM ai_runs WHERE id = 'run-stale'");
     expect(stale?.status).toBe('failed');

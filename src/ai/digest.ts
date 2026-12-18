@@ -8,6 +8,7 @@
  *   data while opted out throws (a wiring bug must fail loudly, not leak).
  * - Output is deterministic for fixed inputs — golden-test friendly.
  */
+import { TAG_LABELS } from '../intelligence/tagger';
 
 export const USAGE_CATEGORIES = [
   'social',
@@ -50,6 +51,8 @@ export interface BuildDigestInput {
   outcomes: QuestOutcomeInput[];
   mood?: string | null;
   note?: string | null;
+  /** On-device note tags; unknown labels are discarded before prompting. */
+  noteTags?: string[] | null;
   /** Total active minutes across quests, if tracked. */
   focusMinutes?: number;
   usage?: UsageSignal[] | null;
@@ -62,8 +65,7 @@ export interface BuildDigestInput {
 const NOTE_MAX = 280;
 const TITLE_MAX = 80;
 
-const clean = (s: string, max: number): string =>
-  s.replace(/\s+/g, ' ').trim().slice(0, max);
+const clean = (s: string, max: number): string => s.replace(/\s+/g, ' ').trim().slice(0, max);
 
 function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -78,7 +80,10 @@ function renderUsage(signals: UsageSignal[]): string | null {
     if (!(USAGE_CATEGORIES as readonly string[]).includes(normalized)) continue;
     const minutes = Math.max(0, Math.round(s.minutes));
     if (minutes === 0) continue;
-    totals.set(normalized as UsageCategory, (totals.get(normalized as UsageCategory) ?? 0) + minutes);
+    totals.set(
+      normalized as UsageCategory,
+      (totals.get(normalized as UsageCategory) ?? 0) + minutes,
+    );
   }
   if (totals.size === 0) return null;
   const parts = [...totals.entries()]
@@ -130,7 +135,8 @@ export function buildDigest(input: BuildDigestInput): string {
     lines.push('quests:');
     for (const q of input.outcomes) {
       const effort = typeof q.effortMin === 'number' ? ` (${Math.round(q.effortMin)}m` : '';
-      const predicted = typeof q.predictedP === 'number' ? `, predicted ${q.predictedP.toFixed(2)}` : '';
+      const predicted =
+        typeof q.predictedP === 'number' ? `, predicted ${q.predictedP.toFixed(2)}` : '';
       const close = effort !== '' ? `${effort}${predicted})` : '';
       lines.push(`- [${q.outcome}] ${clean(q.title, TITLE_MAX)}${close}`);
     }
@@ -144,10 +150,15 @@ export function buildDigest(input: BuildDigestInput): string {
   if (input.mood) debriefBits.push(`mood=${clean(input.mood, 40)}`);
   if (input.note) debriefBits.push(`note="${clean(input.note, NOTE_MAX)}"`);
   if (debriefBits.length) lines.push(`debrief: ${debriefBits.join('; ')}`);
+  const noteTags = [...new Set(input.noteTags ?? [])]
+    .filter((tag) => (TAG_LABELS as readonly string[]).includes(tag))
+    .sort();
+  if (noteTags.length > 0) lines.push(`note_tags: ${noteTags.join(', ')}`);
 
   if (input.calibration && input.calibration.samples >= 5) {
     const { meanError, samples } = input.calibration;
-    const direction = meanError > 0.05 ? 'over-predicts' : meanError < -0.05 ? 'under-predicts' : 'well-calibrated';
+    const direction =
+      meanError > 0.05 ? 'over-predicts' : meanError < -0.05 ? 'under-predicts' : 'well-calibrated';
     lines.push(`calibration: ${direction} (mean error ${meanError.toFixed(2)}, n=${samples})`);
   }
 

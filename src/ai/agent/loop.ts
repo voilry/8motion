@@ -9,7 +9,14 @@
  * - the terminal tool's arguments are validated before the run is accepted —
  *   an invalid submission is an error message, not a crash.
  */
-import type { ChatMessage, ChatRequest, ChatResult, ChatUsage, ToolCall, ToolSpec } from '../provider/types';
+import type {
+  ChatMessage,
+  ChatRequest,
+  ChatResult,
+  ChatUsage,
+  ToolCall,
+  ToolSpec,
+} from '../provider/types';
 
 /** Structural subset of ChatProvider — tests inject a scripted fake. */
 export interface ChatClient {
@@ -40,7 +47,9 @@ export interface AgentRunInput {
   /** Name of the terminal tool, e.g. "submit_plan". */
   terminalTool: string;
   /** Validator for the terminal tool's arguments. */
-  validateTerminal?: (args: Record<string, unknown>) => SubmissionValidation;
+  validateTerminal?: (
+    args: Record<string, unknown>,
+  ) => SubmissionValidation | Promise<SubmissionValidation>;
   ctx?: ToolContext;
   maxSteps?: number;
   maxTokens?: number;
@@ -84,7 +93,9 @@ function toolSpecs(tools: ToolDefinition[], terminal: ToolDefinition): ToolSpec[
   }));
 }
 
-function safeJsonParse(raw: string): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
+function safeJsonParse(
+  raw: string,
+): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -139,7 +150,13 @@ export async function runAgent(input: AgentRunInput): Promise<AgentRunResult> {
     for (const call of result.toolCalls) {
       const outcome = await dispatchCall(call, byName, terminal.name, input, ctx);
       if (outcome.done) {
-        return { status: 'submitted', submission: outcome.submission, transcript, usage, steps: step };
+        return {
+          status: 'submitted',
+          submission: outcome.submission,
+          transcript,
+          usage,
+          steps: step,
+        };
       }
       transcript.push({ role: 'tool', tool_call_id: call.id, content: outcome.toolMessage });
     }
@@ -155,20 +172,22 @@ async function dispatchCall(
   input: AgentRunInput,
   ctx: ToolContext,
 ): Promise<
-  | { done: true; submission: Record<string, unknown> }
-  | { done: false; toolMessage: string }
+  { done: true; submission: Record<string, unknown> } | { done: false; toolMessage: string }
 > {
   const errorPayload = (message: string) =>
     JSON.stringify({ error: message, hint: 'Fix the call and try again.' });
 
   const parsed = safeJsonParse(call.function.arguments);
   if (!parsed.ok) {
-    return { done: false, toolMessage: errorPayload(`Invalid arguments for ${call.function.name}: ${parsed.error}`) };
+    return {
+      done: false,
+      toolMessage: errorPayload(`Invalid arguments for ${call.function.name}: ${parsed.error}`),
+    };
   }
   const args = parsed.value;
 
   if (call.function.name === terminalName) {
-    const validation = input.validateTerminal?.(args) ?? { ok: true as const };
+    const validation = await (input.validateTerminal?.(args) ?? { ok: true as const });
     if (!validation.ok) {
       return {
         done: false,

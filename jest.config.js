@@ -10,6 +10,7 @@ module.exports = {
         '<rootDir>/src/ai/**/*.test.ts',
         '<rootDir>/src/state/**/*.test.ts',
         '<rootDir>/src/services/**/*.test.ts',
+        '<rootDir>/src/intelligence/**/*.test.ts',
       ],
       testEnvironment: 'node',
       transform: { '^.+\\.tsx?$': 'babel-jest' },

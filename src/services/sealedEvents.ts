@@ -23,6 +23,7 @@ import { activeOverride } from './overrides';
 import { canFireInterrupt, recordInterruptFired } from './interrupts';
 import { shouldFireGameyEvent } from '../engine/world/taper';
 import { rngFromString } from '../engine/rng';
+import { recentNoteTags } from '../intelligence/indexing';
 
 export interface FiredSealedEvent {
   eventId: string;
@@ -143,6 +144,7 @@ export function evaluateSealedEvents(
       streak: progress.streak,
       idleMinutes: 0,
       userState: null,
+      tags: recentNoteTags(db, today),
       completedToday,
     });
     if (!holds) continue;

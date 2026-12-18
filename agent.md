@@ -329,7 +329,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/engine/events.ts` | Typed event bus | done (T2.21) |
 | `src/engine/index.ts` | Engine barrel export | done (T2.21) |
 | `src/engine/simulation.test.ts` | 14-day scripted simulation (streaks, gap, penalties, ledger) | done (T2.21) |
-| `src/data/db/driver.ts` | SqlDatabase interface, `applyPragmas` (WAL, foreign keys), `withTransaction` (nesting-aware) | done (T3.1) |
+| `src/data/db/driver.ts` | SqlDatabase interface with BLOB params, `applyPragmas` (WAL, foreign keys), `withTransaction` (nesting-aware) | done (T3.1, T9.4) |
 | `src/data/db/migrations.ts` | Migrations 001 (full §8.1 schema) and 002 (day-scoped runtime rows + question slider bounds) | done (T3.2, Phase 6) |
 | `src/data/db/migrate.ts` | Runner: `user_version`, idempotent, transactional | done (T3.1) |
 | `src/data/db/expoSqlite.ts` | App driver on `expo-sqlite` sync API | done (T3.1) |
@@ -345,7 +345,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/services/questActions.ts` | Start/complete/expiry sweep; stores the reply line; fires sealed evaluation; no ledger writes | done (T5.6) |
 | `src/services/closeDay.ts` | Single payout/stake-settlement path: engine closeDay + atomic transaction, idempotent, sealed-aware tally, explicit xp/gold/streak losses | done (T5.8, T8.9) |
 | `src/services/sealedEvents.ts` | Sealed-event evaluation + `subscribeSealedEvents` pub/sub for reveal announcements | done (T5.7) |
-| `src/services/planning.ts` | `ensureTodayPlan` / `generatePlan` (never replans a date that already has one) | done (T5.3, T5.8) |
+| `src/services/planning.ts` | `ensureTodayPlan` / `generatePlan` (never replans a date that already has one); shared native intelligence adapter | done (T5.3, T5.8, T9.5) |
 | `src/services/provider.ts` | Configured provider: mock by default, live via ApiKeyStore with mock fallback | done (T4.1, T6.9 settings) |
 | `src/services/appSettings.ts`, `appSettings.test.ts` | Typed schedule, plan length, mode/persona lock-in, app-day helper; progress and settings kept in sync | done (T6.4, T6.6) |
 | `src/services/onboarding.ts`, `onboarding.test.ts` | Resumable awakening draft, legacy/fresh detection, idempotent finalization and letter archive handoff | done (T6.1, T6.3, T6.7) |
@@ -376,7 +376,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ai/memory/map.ts` | MAP.md generator; header rules; `_description` for JSON archives | done (T3.8) |
 | `src/ai/memory/budgets.ts` | Per-file token budgets (chars/4), compact-first error | done (T3.9) |
 | `src/ai/memory/sections.ts` | Section reads, `replace_section`/`append_section`, budget + header enforcement, core/ read-only | done (T3.9) |
-| `src/ai/memory/tools.ts` | AI tools: read_file / write_patch / search_memory / log_decision; read-before-write gating | done (T3.10) |
+| `src/ai/memory/tools.ts` | AI tools: read_file / write_patch / semantic-or-lexical search_memory / log_decision; read-before-write gating | done (T3.10, T9.5) |
 | `src/ai/memory/letters.ts` | Verbatim letter store and hash-named dated archives | done (T6.3) |
 | `src/ai/memory/decisions.ts` | Rolling ops/decisions.log (last 30) | done (T3.11) |
 | `src/ai/memory/archive.ts` | `quests/archive/YYYY-MM-DD.json` day digests | done (T3.11) |
@@ -385,12 +385,18 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/ai/prompts/frozen.ts` | Frozen prefix (hash-pinned in test), persona/mode blocks, `stablePrefix()` | done (T4.2) |
 | `src/ai/prompts/snapshot.ts` | Typed state snapshot builder (level, streak, mode, wallet, budgets, calibration) | done (T4.2) |
 | `src/ai/prompts/user.ts` | Variable user message (task, MAP, snapshot, digest, snippets) with a hard length cap | done (T4.2) |
-| `src/ai/digest.ts` | Day digest builder; usage/health only when opted in; category allowlist — raw package names impossible by construction | done (T4.3) |
+| `src/ai/digest.ts` | Day digest builder; on-device note tags; usage/health only when opted in; category allowlist — raw package names impossible by construction | done (T4.3, T9.6) |
 | `src/ai/agent/loop.ts` | Tool-calling loop: 12-step cap, tool errors fed back, terminal-tool validation, step/token accounting | done (T4.4) |
 | `src/ai/runLock.ts` | Cross-process AI run lock via `ai_runs` (stale-run reclamation at 30 min) | done (T4.10) |
-| `src/ai/nightly.ts` | Nightly orchestrator: lock → prompt → agent → validate → persist (fallback on failure), reveal mode, ai_runs bookkeeping; respects 1–2 day setting and scoped day content | done (T4.5, T6.6) |
+| `src/ai/nightly.ts` | Nightly orchestrator: lock → index/tag/retrieve → prompt → agent → semantic/lexical validate → persist/index (fallback on failure), reveal mode, ai_runs bookkeeping; respects 1–2 day setting and scoped day content | done (T4.5, T6.6, T9.4–T9.6) |
 | `src/ai/awakening.ts` | Awakening orchestrator: validated payload (profile, needs map, 3 stats, codex set, first plan), forDates, hard binding to selected mode/persona/source, fallback path | done (T4.6, T6.7) |
-| `src/ai/weekly.ts` | Weekly review: patterns compaction (budget-enforced), needs-map retune, ≤1 stat/week, evidence-verified titles | done (T4.7) |
+| `src/ai/weekly.ts` | Weekly review: validated near-duplicate proposals + patterns compaction (budget-enforced), semantic search, needs-map retune, ≤1 stat/week, evidence-verified titles | done (T4.7, T9.8) |
+| `assets/models/` | Pinned MiniLM-L6-v2 INT8 ONNX + 30,522-token vocab, byte/SHA-256 manifest, Apache-2.0 license and source notes | done (T9.1 code; device/size acceptance open) |
+| `src/intelligence/{model,nativeAssets,runtime}.ts` | Model/version metadata, verified staged copy into app documents, lazy shared ONNX Runtime CPU session with lexical kill switch | done (T9.1/T9.3 code; Android runtime open) |
+| `src/intelligence/{tokenizer,session}.ts` | Reference-tested 128-token WordPiece; injected ORT wrapper with int64 inputs, non-pad mean pooling and L2 normalization | done (T9.2, T9.3 host) |
+| `src/intelligence/{service,repository,vector,lexical}.ts` | Versioned Float32 BLOB index, brute-force cosine, one-active-vector-space maintenance, atomic reindex and lexical-v1 fallback | done (T9.4, T9.7) |
+| `src/intelligence/{indexing,validator}.ts` | Source-of-truth notes/debrief/quest/digest hooks, local-date recency, async semantic anti-repetition and nightly retrieval support | done (T9.4, T9.5) |
+| `src/intelligence/{tagger,compaction}.ts` | Ten-label nearest-prototype + keyword tagger; deterministic source-grounded weekly merge proposals and validation | done (T9.6, T9.8) |
 | `src/ai/amend.ts` | Mid-day amendment: cheap-model ops (shrink/swap/drop/rescope) bounded by code, budget of 2 wakes/day | done (T4.8, T2.15) |
 | `src/engine/amend.ts` | Amendment op schema + hard bounds (3 ops, boss undroppable, effort/intensity only shrink, swap safety scan) | done (T4.8) |
 | `src/ai/needsMap.ts` | Shared needs-map schema, weight validation, markdown rendering | done (T4.6/4.7) |
@@ -1180,15 +1186,15 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 9: Embeddings and on-device intelligence
 
-- [ ] **T9.1 Bundle model and vocab;** configure `metro.config.js` `assetExts`; copy to file system on first launch with integrity check. **Done when:** the files exist after first run and the APK size stays within budget.
-- [ ] **T9.2 WordPiece tokenizer** with tests against known ids. **Done when:** matches reference tokenization on a fixture set.
-- [ ] **T9.3 ORT session wrapper:** load, run, mean pool, L2 normalize, `embed(text)`. **Done when:** similar sentences score higher than unrelated ones on a fixture set; runs on device.
-- [ ] **T9.4 Indexing hooks** for notes, debriefs, quests, digests into `embeddings`. **Done when:** vectors stored with `model_version`.
-- [ ] **T9.5 Search and similarity:** `search`, `similarityToRecent`; wire anti-repetition into the validator and retrieval into the nightly run. **Done when:** a near-duplicate quest is rejected and relevant memory snippets appear in the digest.
-- [ ] **T9.6 Tagger** with prototype labels and thresholds; feeds digest tags and the `tag_present` condition. **Done when:** "ran 3k, knee felt off" yields injury and fatigue tags in a test.
-- [ ] **T9.7 Fallbacks and maintenance:** lexical similarity and keyword tagging when the model cannot load; `reindexAll` on version change. **Done when:** the app works with the model disabled.
-- [ ] **T9.8 Compaction helper** clustering near-duplicate observations for the weekly review. **Done when:** merges are proposed and validated.
-- [ ] **T9.9 Release test** of ORT under R8 with keep rules. **Done when:** embeddings work in the release APK.
+- [ ] **T9.1 Bundle model and vocab;** configure `metro.config.js` `assetExts`; copy to file system on first launch with integrity check. **Done when:** the files exist after first run and the APK size stays within budget. — Bundled pinned MiniLM INT8 (22,972,370 bytes) + vocab (231,508 bytes), license/source and SHA-256 manifest. Boot starts background staged copy + byte/hash verification under a versioned documents directory; no runtime download. Android no-bytecode export emitted both files and their exported hashes match. First-run file existence on Android and the APK size budget remain open (D-036 already measured ~132 MB before this model; no new APK built).
+- [x] **T9.2 WordPiece tokenizer** with tests against known ids. **Done when:** matches reference tokenization on a fixture set. — Basic cleanup, lowercase/accent stripping, punctuation/CJK splitting, greedy `##` WordPiece, unknown/long-word handling and 128-token cap including CLS/SEP. Six independently generated Hugging Face `tokenizers` 0.22.2 fixtures match exact tokens/ids, plus truncation and unknown tests.
+- [ ] **T9.3 ORT session wrapper:** load, run, mean pool, L2 normalize, `embed(text)`. **Done when:** similar sentences score higher than unrelated ones on a fixture set; runs on device. — Lazy native CPU session, int64 dynamic-name feeds, 384-D masked mean pooling and normalization are implemented with malformed/zero/non-finite output guards. Real pinned model passes host ONNX Runtime 1.24.3: similar run/jog cosine 0.662 vs unrelated 0.024/-0.030; wrapper fixtures also pass. Android execution remains unverified.
+- [x] **T9.4 Indexing hooks** for notes, debriefs, quests, digests into `embeddings`. **Done when:** vectors stored with `model_version`. — Source-of-truth collection and nightly/post-plan hooks index memory notes, debrief notes, compiled quests and canonical day digests. Explicit little-endian Float32 BLOB round-trips, stable source IDs and pinned versions are tested; a compiled fixture indexes every quest and a debrief creates both note and digest rows.
+- [x] **T9.5 Search and similarity:** `search`, `similarityToRecent`; wire anti-repetition into the validator and retrieval into the nightly run. **Done when:** a near-duplicate quest is rejected and relevant memory snippets appear in the digest. — Brute-force cosine over SQLite typed arrays, kind/time/relevance filters and 14-day local-date recency are implemented. Async terminal validation precomputes per-quest maxima and falls back to lexical on error; future quests cannot self-reject. Nightly refreshes notes, retrieves bounded snippets and exposes semantic `search_memory`; tests reject a duplicate and inspect the actual provider prompt for the relevant excerpt.
+- [x] **T9.6 Tagger** with prototype labels and thresholds; feeds digest tags and the `tag_present` condition. **Done when:** "ran 3k, knee felt off" yields injury and fatigue tags in a test. — Ten nearest-prototype labels use per-label thresholds plus high-precision keyword evidence. The required sentence yields injury + fatigue in both tagger and disabled-model integration tests. Tags persist in debrief JSON and canonical digest output; sealed conditions receive only today's/yesterday's tags, never stale history.
+- [x] **T9.7 Fallbacks and maintenance:** lexical similarity and keyword tagging when the model cannot load; `reindexAll` on version change. **Done when:** the app works with the model disabled. — `local_embeddings_enabled=false` never invokes the ORT loader. Lexical-v1 search/similarity/tagging remains functional after disabled, load-failure and inference-failure paths. Model/lexical vectors never mix: version metadata triggers background maintenance and an atomic source-of-truth rebuild; stale rows and removed sources are covered by tests.
+- [x] **T9.8 Compaction helper** clustering near-duplicate observations for the weekly review. **Done when:** merges are proposed and validated. — Deterministic representative clustering proposes groups above threshold; validation rejects unknown sources, duplicate membership and dropped source evidence. Weekly receives only validated evidence blocks and still owns final wording/writes. Model-disabled clustering and tampered merge tests pass.
+- [ ] **T9.9 Release test** of ORT under R8 with keep rules. **Done when:** embeddings work in the release APK. — Existing ONNX Runtime class/member keep rules survive clean prebuild and the JS export resolves the native module, but no release APK was built or run on this host. R8/runtime embedding verification remains open; no APK build was triggered (D-039).
 
 ---
 
@@ -1336,6 +1342,10 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-066 | Native event drain is `drain → one SQLite transaction → acknowledge`; the draining file survives until ack and exact-line `event_log` receipts make replay idempotent. Accepted/declined native actions reconcile through the same quest state machine as the JS interrupt route, with 45/90-minute cooldowns | Read-then-delete could lose an action if the process died before SQLite committed; receipts make a crash between commit and ack safe as well |
 | D-067 | Usage/Health toggles are checked before every collector read. Health verification blocks only when data is available and below target; disabled, unavailable, unsupported or revoked access degrades to explicit self-report. The digest cache is short-lived, per day, and permission-checked before every hit | Optional signals must never leak after opt-out/revocation, and lack of an optional provider must not make quests impossible; real contrary data must still matter |
 | D-068 | The watcher starts only with `usage_signals` + OS Usage Access and stops when either is removed. Interrupt tiers are explicit overlay opt-in + permission → permitted full-screen intent → heads-up notification; native budget state includes the configurable app-day boundary and Accept/Decline cooldowns | Background detection and takeovers are high-intrusion capabilities, so they require independent consent and must follow the same clock/budget semantics as JS |
+| D-069 | Bundle `Xenova/all-MiniLM-L6-v2` INT8 at revision `751bff37182d3f1213fa05d7196b954e230abad9` (384-D, 128 tokens) with its vocab and Apache-2.0 license. `manifest.json` pins byte lengths + SHA-256; first-use copy is staged and verified under `documents/models/<model_version>` | A small offline model meets the retrieval/tagging scope; immutable weights and integrity checks prevent silent model drift or loading a partial/corrupt copy |
+| D-070 | Exactly one vector space is active at a time: MiniLM rows use the pinned model version and fallback rows use `lexical-v1`. Version changes or inference failure rebuild from files/DB in one SQLite replacement transaction; `local_embeddings_enabled` defaults true but bypasses ORT when false. Quest recency uses `local_date`, not plan creation time | Cosine across incompatible vectors is meaningless, embeddings are rebuildable rather than authoritative, and future authored quests must not reject themselves |
+| D-071 | Note tagging combines nearest-prototype thresholds with high-precision keyword rules. Only current/yesterday's persisted `noteTags` feed `tag_present`; canonical digests accept only the ten known labels | Semantic suggestions alone miss terse observations, keywords alone miss paraphrases, and stale tags must not trigger contingencies forever |
+| D-072 | ORT validation stays outside the pure validator: nightly precomputes per-quest 14-day maxima and the agent awaits them, falling back to lexical on adapter failure. Compaction proposes deterministic evidence groups but never autonomously rewrites memory; weekly still owns compact wording | Async native inference must not weaken validation/fallback behavior, and similarity may suggest merges without gaining authority to invent or drop facts |
 
 ---
 
@@ -1368,11 +1378,41 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 6 | Awakening, questions, settings | code complete (T6.1–T6.4, T6.7, T6.8, T6.10; 502 tests + 14-day headless simulation green). T6.5/T6.6/T6.9 partial: permission/signal/auto-run paths need the Phase 8 native bridge, and per-screen device QA awaits a device/emulator | 2026-12-16 |
 | 7 | Rewards screens (M2) | code complete (T7.1–T7.10; 540 tests; 14-day sim covers gates/codex/market/ledger reconciliation and a mode change). Device QA pending (hold feel, haptics, Gate visuals); class-change producer absent | 2026-12-16 |
 | 8 | Native and integrations (M3) | code complete with device acceptance open (T8.3/T8.5/T8.9 checked; 564 tests + 29 host-Kotlin checks + 14-day sim green; clean prebuild/autolinking verified). T8.1/2/4/6–8/10–13 await Android SDK build and real device/OEM QA; no device verification claimed | 2026-12-18 |
-| 9 | Embeddings | not started | |
+| 9 | Embeddings | code complete with device/size acceptance open (T9.2/T9.4–T9.8 checked; 608 tests / 74 suites + 14-day sim green; real-model host ORT check, clean prebuild, doctor 20/20 and hashed Android JS asset export green). T9.1 first-run files/APK budget, T9.3 Android ORT and T9.9 release/R8 await an Android SDK/device; no device verification claimed | 2026-12-18 |
 | 10 | Notifications and background | not started | |
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-18
+Worked on (task ids): T9.1-T9.9 (Phase 9 code complete; device/size pass open)
+Done: Bundled pinned MiniLM-L6-v2 INT8 + vocab/license/source/SHA-256
+  manifest; staged verified first-launch copy and lazy shared ORT CPU session.
+  WordPiece matches independent HF fixtures; int64 feeds, masked mean pool,
+  L2 normalize and output guards tested. Versioned Float32 SQLite BLOB index
+  now covers notes, debriefs, quests and canonical digests. Source-of-truth
+  atomic reindex/stale removal, one-active-vector-space invariant and full
+  lexical fallback handle disabled/load/inference failures. Search, 14-day
+  local-date anti-repetition and semantic memory retrieval feed nightly;
+  provider-prompt test proves tags + relevant excerpt arrive. Hybrid tagger
+  persists known labels and supplies recency-bounded tag_present conditions.
+  Deterministic validated near-duplicate proposals feed weekly compaction.
+  Real model host ORT 1.24.3: similar 0.662 vs unrelated 0.024/-0.030.
+  608 tests / 74 suites, lint/types/design/memory checks and 14-day sim green.
+  Clean prebuild + doctor 20/20 green. Android no-bytecode JS export emitted
+  52 assets including model/vocab; exported bytes match both pinned hashes.
+Decisions made (ids): D-069..D-072
+Problems / blockers:
+  - No Android SDK/emulator/device: first-run copied-file existence, actual
+    Android ORT inference and release/R8 embeddings are unverified. T9.1,
+    T9.3 and T9.9 stay open for those acceptance criteria.
+  - D-036's previous ~132 MB APK already exceeds the 80 MB target before the
+    new 23 MB model asset. No new APK was built/measured; size stays open.
+  - JS export used --no-bytecode, so it is not Hermes/release verification.
+    No APK build was triggered (D-039); Phase 8 M3 device gaps remain open.
+Next: owner Android device/release pass for T9.1/T9.3/T9.9 and D-036 size;
+  Phase 10 can follow without implying those checks have happened.
+```
 ```
 Date: 2026-12-18
 Worked on (task ids): T8.1-T8.13 (Phase 8 code complete; M3 device pass open)
