@@ -46,6 +46,7 @@ import { createExpoMemoryFs } from '@/services/memoryFs';
 import { hydrateFromDatabase } from '@/state/hydrate';
 import { useSettingsStore } from '@/state/settingsStore';
 import { logger } from '@/services/logger';
+import { drainSystemEvents, syncSystemEyes } from '@/services/nativeWatch';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -140,6 +141,12 @@ export default function RootLayout() {
         await ensureMemoryTree(createExpoMemoryFs());
         if (!onboarding) {
           sweepExpiredQuests(db);
+          try {
+            drainSystemEvents(db, now);
+            await syncSystemEyes(db, now);
+          } catch (error) {
+            logger.warn('native-watch', 'boot reconciliation failed', { error: String(error) });
+          }
           applyActiveOverride(db, now);
         }
         hydrateFromDatabase(db);
@@ -150,7 +157,7 @@ export default function RootLayout() {
         const pendingReveal =
           !onboarding && typeof pendingDate === 'string' && pendingDate <= today;
         if (!cancelled) {
-          setSealedQueue(sealedFired);
+          enqueueSealed(sealedFired);
           setBoot({ status: 'ready', reconcile, pendingReveal, sealedFired, onboarding });
         }
       } catch (error) {
@@ -161,7 +168,7 @@ export default function RootLayout() {
     return () => {
       cancelled = true;
     };
-  }, [bootNonce]);
+  }, [bootNonce, enqueueSealed]);
 
   // Sealed content is also evaluated when the app comes back to the foreground
   // (T5.7): the condition may have become true while the app slept.
@@ -169,12 +176,18 @@ export default function RootLayout() {
     if (boot.status !== 'ready' || boot.onboarding) return;
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
-      try {
-        // Fired events announce themselves through the sealed subscription.
-        evaluateSealedEvents(getDatabase(), new Date());
-      } catch (err) {
-        logger.warn('sealed', 'foreground evaluation failed', { error: String(err) });
-      }
+      void (async () => {
+        const db = getDatabase();
+        const now = new Date();
+        try {
+          drainSystemEvents(db, now);
+          // Fired events announce themselves through the sealed subscription.
+          evaluateSealedEvents(db, now);
+          await syncSystemEyes(db, now);
+        } catch (err) {
+          logger.warn('sealed', 'foreground evaluation failed', { error: String(err) });
+        }
+      })();
     });
     return () => sub.remove();
   }, [boot]);
@@ -238,6 +251,10 @@ export default function RootLayout() {
             options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
           />
           <Stack.Screen name="plan-reveal" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen
+            name="interrupt"
+            options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+          />
           <Stack.Screen name="return" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen
             name="gate"

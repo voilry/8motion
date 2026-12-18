@@ -30,8 +30,9 @@ import { useNow } from '@/ui/useNow';
 import { getDatabase } from '@/data/db/singleton';
 import { loadQuestDetail, remainingMs, timerFraction, type BoardQuest } from '@/services/gamePlan';
 import { startQuest, completeQuest, sweepExpiredQuests } from '@/services/questActions';
-import { questReward } from '@/engine/economy/progression';
+import { questReward, questStake } from '@/engine/economy/progression';
 import { useProgressStore } from '@/state/progressStore';
+import { verifyQuestHealth } from '@/services/healthConnect';
 
 interface StoredReply {
   line: string | null;
@@ -70,6 +71,8 @@ export default function QuestScreen() {
   const [loaded, setLoaded] = useState(false);
   const [showTwoMin, setShowTwoMin] = useState(false);
   const [justFinished, setJustFinished] = useState<string | null>(null);
+  const [checkingHealth, setCheckingHealth] = useState(false);
+  const [verificationNote, setVerificationNote] = useState<string | null>(null);
   const now = useNow(1000);
 
   const reload = useCallback(() => {
@@ -109,6 +112,14 @@ export default function QuestScreen() {
       })
     : null;
 
+  const stakePreview = detail
+    ? questStake({
+        difficulty: detail.difficulty,
+        rewardMultiplier: detail.rewardMultiplier,
+        stakes: detail.stakes,
+      })
+    : null;
+
   const onStart = () => {
     if (!detail) return;
     const result = startQuest(db, detail.id);
@@ -118,19 +129,45 @@ export default function QuestScreen() {
     }
   };
 
-  const onDone = () => {
-    if (!detail) return;
-    const result = completeQuest(db, detail.id);
-    if (result.ok) {
-      if (result.wasBoss) {
-        haptics.bigMoment();
-        sound.bigMoment();
-      } else {
-        haptics.questComplete();
-        sound.questComplete();
+  const onDone = async () => {
+    if (!detail || checkingHealth) return;
+    setCheckingHealth(true);
+    setVerificationNote(null);
+    try {
+      if (detail.verification.kind === 'health') {
+        const verification = await verifyQuestHealth(
+          db,
+          detail.verification,
+          detail.row.local_date,
+        );
+        if (verification.status === 'not_met') {
+          setVerificationNote(
+            `Health Connect shows ${Math.round(verification.observed)} ${verification.metric.replaceAll('_', ' ')}. This quest needs ${verification.required}.`,
+          );
+          return;
+        }
+        if (verification.status === 'unverifiable') {
+          setVerificationNote(
+            verification.reason === 'disabled'
+              ? 'Health data is off; completion uses your self-report.'
+              : 'Health data is unavailable; completion uses your self-report.',
+          );
+        }
       }
-      setJustFinished(result.line);
-      reload();
+      const result = completeQuest(db, detail.id);
+      if (result.ok) {
+        if (result.wasBoss) {
+          haptics.bigMoment();
+          sound.bigMoment();
+        } else {
+          haptics.questComplete();
+          sound.questComplete();
+        }
+        setJustFinished(result.line);
+        reload();
+      }
+    } finally {
+      setCheckingHealth(false);
     }
   };
 
@@ -146,9 +183,17 @@ export default function QuestScreen() {
       : 'The day'
     : null;
 
-  const primaryLabel =
-    state === 'completed' ? 'Done' : running ? 'Done' : state === 'expired' ? 'Closed' : 'Start';
-  const primaryDisabled = state === 'completed' || state === 'expired' || state === 'declined';
+  const primaryLabel = checkingHealth
+    ? 'Checking…'
+    : state === 'completed'
+      ? 'Done'
+      : running
+        ? 'Done'
+        : state === 'expired'
+          ? 'Closed'
+          : 'Start';
+  const primaryDisabled =
+    checkingHealth || state === 'completed' || state === 'expired' || state === 'declined';
   const onPrimary = running ? onDone : onStart;
 
   return (
@@ -246,11 +291,19 @@ export default function QuestScreen() {
                 </Text>
               ) : null}
               <View style={styles.chips}>
-                {detail.stakes.level > 0 && detail.stakes.kind !== 'none' ? (
-                  <Chip variant="stakes" label={`Stake · ${detail.stakes.kind}`} />
+                {stakePreview && stakePreview.amount > 0 ? (
+                  <Chip
+                    variant="stakes"
+                    label={`−${stakePreview.amount} ${stakePreview.kind === 'streak' ? 'streak days' : stakePreview.kind}`}
+                  />
                 ) : null}
                 {reward ? <Chip variant="reward" label={`+${reward.xp} xp`} /> : null}
               </View>
+              {verificationNote ? (
+                <Text variant="caption" tone="secondary" style={styles.reply}>
+                  {verificationNote}
+                </Text>
+              ) : null}
               {replyLine ? (
                 <Text variant="body" tone="primary" style={styles.reply}>
                   {replyLine}

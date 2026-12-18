@@ -116,7 +116,30 @@ describe('compilePlan', () => {
       refId: 'sealed-scroll',
       kind: 'scroll_minutes_gte',
       params: { minutes: 40, windowMin: 180, categories: ['social', 'video'] },
+      nativeEligible: false,
     });
+  });
+
+  it('keeps direct native watch ids stable across compile seeds and preserves the window', () => {
+    const p = planWith((plan) => {
+      plan.sealed = [
+        {
+          id: 'sealed-scroll',
+          type: 'interrupt',
+          payloadRef: 'boss-1',
+          condition: { leaf: 'scroll_minutes_gte', n: 20, windowMin: 30, categories: ['social'] },
+          window: { start: '18:00', end: '23:00' },
+          maxFires: 1,
+        },
+      ];
+    });
+    const a = compilePlan(p, { seed: 'run-a' });
+    const b = compilePlan(p, { seed: 'run-b' });
+    expect(a.watchRules[0]).toMatchObject({
+      nativeEligible: true,
+      window: { start: '18:00', end: '23:00' },
+    });
+    expect(a.watchRules[0]!.id).toBe(b.watchRules[0]!.id);
   });
 
   it('compiles independent day-scoped rows for a two-day plan', () => {

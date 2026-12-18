@@ -99,6 +99,28 @@ function renderHealth(h: HealthSignal): string | null {
   return parts.length ? `health: ${parts.join(' · ')}` : null;
 }
 
+/** Standalone opt-in signal section used by the live nightly collector. */
+export function buildSignalDigest(
+  input: Pick<BuildDigestInput, 'usage' | 'usageOptedIn' | 'health' | 'healthOptedIn'>,
+): string | null {
+  const lines: string[] = [];
+  if (input.usage !== undefined && input.usage !== null) {
+    if (!input.usageOptedIn) {
+      throw new Error('Usage data provided while usage sharing is disabled');
+    }
+    const rendered = renderUsage(input.usage);
+    if (rendered) lines.push(rendered);
+  }
+  if (input.health !== undefined && input.health !== null) {
+    if (!input.healthOptedIn) {
+      throw new Error('Health data provided while health sharing is disabled');
+    }
+    const rendered = renderHealth(input.health);
+    if (rendered) lines.push(rendered);
+  }
+  return lines.length > 0 ? lines.join('\n') : null;
+}
+
 export function buildDigest(input: BuildDigestInput): string {
   const lines: string[] = [`# Day digest — ${input.date}`, `days_missed: ${input.daysMissed}`];
 
@@ -129,20 +151,8 @@ export function buildDigest(input: BuildDigestInput): string {
     lines.push(`calibration: ${direction} (mean error ${meanError.toFixed(2)}, n=${samples})`);
   }
 
-  if (input.usage !== undefined && input.usage !== null) {
-    if (!input.usageOptedIn) {
-      throw new Error('Usage data provided while usage sharing is disabled');
-    }
-    const rendered = renderUsage(input.usage);
-    if (rendered) lines.push(rendered);
-  }
-  if (input.health !== undefined && input.health !== null) {
-    if (!input.healthOptedIn) {
-      throw new Error('Health data provided while health sharing is disabled');
-    }
-    const rendered = renderHealth(input.health);
-    if (rendered) lines.push(rendered);
-  }
+  const signals = buildSignalDigest(input);
+  if (signals) lines.push(signals);
 
   return lines.join('\n');
 }

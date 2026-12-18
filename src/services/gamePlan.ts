@@ -11,7 +11,14 @@ import { PlansRepo } from '../data/repositories/plans';
 import { QuestsRepo, type QuestRow } from '../data/repositories/quests';
 import { parsePlan } from '../engine/plan/schema';
 import { questDeadline } from '../engine/quest/machine';
-import type { Plan, QuestTimer, ReplyLines, Stakes, QuestState } from '../engine/types';
+import type {
+  Plan,
+  QuestTimer,
+  ReplyLines,
+  Stakes,
+  QuestState,
+  VerificationSpec,
+} from '../engine/types';
 import { supportedInsights } from './insights';
 
 export interface BoardQuest {
@@ -38,6 +45,7 @@ export interface BoardQuest {
   cue: string;
   twoMinVersion: string;
   stakes: Stakes;
+  verification: VerificationSpec;
   lines: ReplyLines;
 }
 
@@ -100,6 +108,7 @@ function buildBoardQuests(
       unit: 'task',
     });
     const stakes = safeJson<Stakes>(q.stakes_json, { level: 0, kind: 'none' });
+    const verification = safeJson<VerificationSpec>(q.verification_json, { kind: 'self' });
     const lines = safeJson<ReplyLines>(q.lines_json, {});
     const dungeon = q.dungeon_id ? dungeonsById.get(q.dungeon_id) : undefined;
     return {
@@ -126,6 +135,7 @@ function buildBoardQuests(
       cue: q.cue ?? '',
       twoMinVersion: q.two_min_version ?? '',
       stakes,
+      verification,
       lines,
     };
   });

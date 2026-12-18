@@ -243,7 +243,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `docs/design.md` | Design guide (renamed from `Design.md`) | provided |
 | `docs/RELEASING.md` | Keystore, secrets, release verification guide | done (T0.10) |
 | `app.config.ts` | Dynamic Expo config (android-only, minSdk 26, cleartext off, arm v7+v8a, R8, versionCode from env, expo-audio) | done (T0.5, T6.9) |
-| `app/_layout.tsx` | Root layout: boot sequence, splash, notification handler honoring the shared setting, sealed Notice queue, boot-aware routing, error screen | done (T5.1, T6) |
+| `app/_layout.tsx` | Root layout: boot sequence, native drain/sync on boot+resume, splash, notification handler, shared sealed Notice queue, boot-aware routing, error screen | done (T5.1, T6, T8.5) |
 | `app/(tabs)/_layout.tsx` | Four tabs behind the custom Dock (`navigateToTab`) | done (T5.2) |
 | `app/(tabs)/index.tsx` | Space: Core, System line, one primary action, swipe-up to Today | done (T5.3) |
 | `app/(tabs)/today.tsx` | Today: dungeon floors from live quest state, close-day entry | done (T5.4) |
@@ -265,8 +265,10 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `assets/sounds/*.wav` | 10–120 KB generated tap completion and big-moment cues | done (T6.9) |
 | `src/ui/feedbackPreferences.ts` | Native-free haptics/sound switches shared by hydration and settings | done (T6.9) |
 | `src/ui/sound.ts` | `expo-audio` cue player used for quest completion and big moments | done (T6.9; device QA pending) |
-| `app/quest/[questId].tsx` | Full-screen quest: timestamp timer, Core fill, chips, two-minute version, stored reply | done (T5.5) |
-| `app/complete-day.tsx` | Complete Day ceremony, debrief, post-close planning + reveal routing | done (T5.8) |
+| `app/quest/[questId].tsx` | Full-screen quest: timestamp timer, Core fill, numeric stake/reward chips, Health Connect verification gate, two-minute version, stored reply | done (T5.5, T8.10 code) |
+| `app/interrupt.tsx` | Native deep-link takeover: Accept/Continue/Decline/expiry, authored target, numeric consequences; close-day payout remains authoritative | done (T8.9) |
+| `app/(tabs)/you/signals.tsx` | Live usage/Health/battery/exact-alarm/full-screen/overlay/OEM state and controls, refreshed on focus/resume | done (T8.11 code; device QA open) |
+| `app/complete-day.tsx` | Complete Day ceremony, gross rewards + actual stake-loss line, debrief, post-close planning + reveal routing | done (T5.8, T8.9) |
 | `app/return.tsx` | Return after missed days, leads into Complete Day | done (T5.9) |
 | `app/plan-reveal.tsx` | Plan reveal, immediate and morning modes | done (T5.10) |
 | `src/theme/*.ts` | Full design tokens: colors, typography, radii, spacing, springs, shadows, index | done (T1.1, T1.2) |
@@ -313,7 +315,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/engine/rng.ts` | Seeded PRNG (mulberry32/fnv), deterministic ids | done (T2.10) |
 | `src/engine/text/similarity.ts` | Lexical cosine (anti-repetition until embeddings) | done (T2.8) |
 | `src/engine/safety/floor.ts` | Banned patterns, intensity-5-needs-rest, 7-day rest cadence, crisis detector | done (T2.17) |
-| `src/engine/economy/progression.ts` | XP curve, ranks, rewards, streak | done (T2.11) |
+| `src/engine/economy/progression.ts` | XP curve, ranks, rewards, streak, shared numeric quest-stake preview/settlement rule | done (T2.11, T8.9) |
 | `src/engine/economy/roll.ts` | 80/17/3 roll, bonus/critical payoffs, key income | done (T2.12) |
 | `src/engine/economy/gates.ts` | Gate pulls, pity 10/40/90, shard conversion, shop costs | done (T2.13) |
 | `src/engine/world/taper.ts` | Phase weights → roll-fanfare probability and surprise fire rate | done (T7.9) |
@@ -323,7 +325,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/engine/world/logic.ts` | Stat evidence, title verification, codex set rules, class-change gate | done (T2.19) |
 | `src/engine/world/phase.ts` | World phase transitions | done (T2.20) |
 | `src/engine/prediction.ts` | Prediction error scoring | done (T2.20) |
-| `src/engine/facade.ts` | createEngine: closeDay, missed-day application, invariants | done (T2.21) |
+| `src/engine/facade.ts` | createEngine: closeDay rewards + balance-capped quest stakes, missed-day application, invariants | done (T2.21, T8.9) |
 | `src/engine/events.ts` | Typed event bus | done (T2.21) |
 | `src/engine/index.ts` | Engine barrel export | done (T2.21) |
 | `src/engine/simulation.test.ts` | 14-day scripted simulation (streaks, gap, penalties, ledger) | done (T2.21) |
@@ -341,7 +343,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/services/dayLifecycle.ts` | Boot reconcile: missed-day detection + penalties, today's activation, pending close date | done (T5.11) |
 | `src/services/gamePlan.ts` | Day board view-model (plan × quests), floor states, deadlines via the engine | done (T5.4, T5.5) |
 | `src/services/questActions.ts` | Start/complete/expiry sweep; stores the reply line; fires sealed evaluation; no ledger writes | done (T5.6) |
-| `src/services/closeDay.ts` | The single payout path: engine closeDay + atomic transaction, idempotent, sealed-aware tally | done (T5.8) |
+| `src/services/closeDay.ts` | Single payout/stake-settlement path: engine closeDay + atomic transaction, idempotent, sealed-aware tally, explicit xp/gold/streak losses | done (T5.8, T8.9) |
 | `src/services/sealedEvents.ts` | Sealed-event evaluation + `subscribeSealedEvents` pub/sub for reveal announcements | done (T5.7) |
 | `src/services/planning.ts` | `ensureTodayPlan` / `generatePlan` (never replans a date that already has one) | done (T5.3, T5.8) |
 | `src/services/provider.ts` | Configured provider: mock by default, live via ApiKeyStore with mock fallback | done (T4.1, T6.9 settings) |
@@ -412,13 +414,24 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `prettier` (`.prettierrc.json`) | singleQuote, trailingComma all, printWidth 100 | done (T0.4) |
 | `scripts/check-design.ts` | Design lint (borders, uppercase, hex, fonts, springs, caps, emoji) | done (T0.11) |
 | `scripts/design-allowlist.json` | Allow-list for the design lint (focus rings, chart lines) | done (T0.11) |
-| `plugins/withSystemEyes.js` | Config plugin stub (permissions/service/receiver land in T8.13) | done (T0.5) |
+| `plugins/withSystemEyes.js` | Clean-prebuild manifest (usage/FGS/boot/overlay/full-screen/battery/exact-alarm/Health), service/receivers/activity/queries, Health permission delegate | done (T8.13 code; release build open) |
 | `plugins/withReleaseSigning.js` | Injects env-gated release signing into app/build.gradle | done (T0.10) |
-| `plugins/withProguardRules.js` | Config plugin stub (keep rules land in T8.13) | done (T0.5) |
+| `plugins/withProguardRules.js` | Idempotent R8 keep block for system-eyes, ONNX Runtime and Health Connect | done (T8.13 code) |
 | `.github/workflows/ci.yml` | Doctor, typecheck, lint, design check, tests on PR/push | done (T0.8) |
-| `.github/workflows/build-apk.yml` | APK artifact on push to main / manual dispatch | done (T0.9) |
+| `.github/workflows/build-apk.yml` | Manual-dispatch APK artifact (D-039) | done (T0.9) |
 | `.github/workflows/release.yml` | Tag `v*.*.*` → signed APK on a GitHub Release | done (T0.10) |
-| `modules/system-eyes/` | Local Kotlin module (Phase 8) | skeleton (T0.6) |
+| `modules/system-eyes/src/index.ts` | Typed Expo facade + unavailable fallback, budget/watch contracts | done (T8.1 code) |
+| `modules/system-eyes/android/.../SystemEyesModule.kt` | Native bridge: usage digest, watcher lifecycle, rules/budget/candidates, drain+ack, system settings helpers | done (T8.1/T8.11 code; Android compile open) |
+| `modules/system-eyes/android/.../UsageStatsReader.kt`, `core/CategoryResolver.kt` | Usage Access check, category-only minute aggregation, override map, own/launcher package suppression | done (T8.2 code; device data open) |
+| `modules/system-eyes/android/.../WatcherService.kt`, `StateStore.kt`, `core/{Model,BudgetGate,RuleEngine}.kt` | Once-a-minute specialUse watcher, per-day fired IDs, native windows/eligibility/caps/cooldowns/quiet hours/app-day boundary | done (T8.4 code; 29 host checks green) |
+| `modules/system-eyes/android/.../EventsSink.kt` | Append-only JSONL with crash-safe drain → SQLite reconcile → acknowledge replay semantics | done (T8.5 code) |
+| `modules/system-eyes/android/.../{InterruptPresenter,InterruptUi,InterruptActions}.kt` | Overlay/full-screen/heads-up tiers, Accept/Decline, deep links, reboot restart; bundled Bricolage/Figtree resources + licenses | done (T8.6–T8.8/T8.12 code; device matrix open) |
+| `modules/system-eyes/hosttest/TestRunner.kt`, `modules/system-eyes/README.md` | Host-runnable pure-Kotlin checks and privacy/lifecycle/test documentation | done (29 checks green) |
+| `src/services/nativeWatch.ts`, `nativeWatch.test.ts`, `watchBridgeTestkit.ts` | Stable rule/candidate sync, opt-in watcher lifecycle, budget mirror, idempotent native event reconciliation | done (T8.3–T8.5) |
+| `src/services/digestSignals.ts`, `digestSignals.test.ts` | Toggle-first usage/Health collectors appended to nightly digest; off performs zero native reads | done (T8.3, T8.10 code) |
+| `src/services/healthConnect.ts`, `healthConnect.test.ts` | SDK/permission flows, paginated steps/sleep/exercise aggregation, permission-checked day cache, health quest verification | done (T8.10 code; real-provider QA open) |
+| `src/services/interruptFlow.ts`, `questActions.ts`, `interrupts.ts` | Shared accept/decline/expire state transitions and 45/90-minute outcome cooldowns for JS and native replay | done (T8.9) |
+| `src/services/permissionAdapters.ts` | Real usage/battery/Health adapters; special-access Allow opens Settings and resume rechecks actual state | done (T6.5/T8.11 code) |
 | *(add a row for every file you create, with a one-line purpose)* | | |
 
 ---
@@ -1124,11 +1137,11 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 - [x] **T6.2 Assessment scenes:** about five fixed cryptic prompts (the System awakening the user), answered by large pills or short text. **Done when:** answers are stored for the awakening run. — Five fixed prompts; large pills/multiline inputs; `awakening_draft` persists answers verbatim and tests resume the exact scene.
 - [x] **T6.3 The letter page:** full-screen bone page, ink text, ember caret, no ruled lines; stored verbatim to the archive. **Done when:** survives backgrounding with no loss. — `LetterScene` persists every keystroke; finalization writes `user/letter.md` exactly and archives `user/letters/<date>-<hash>.md`; app and service tests prove verbatim content survives.
 - [x] **T6.4 Mode and persona choice** with the lock-in rule shown in plain words and persona preview lines. **Done when:** selections persist and the lock timestamp is set for Hard and No Mercy. — `changeMode` enforces/Upgrades/locks seven days, notes the rule in plain words, writes `progress`; persona persists and applies to later prompts; UI and service tests cover both.
-- [ ] **T6.5 Permission unlock scenes** (usage "Sight", battery "Awake", notifications, Health) with the permission state machines and a skip path; re-check on resume. **Done when:** each path works when granted, denied and skipped. — UI and service are implemented; notifications are backed by `expo-notifications`, while usage, battery and Health require the Phase 8 native bridge, so their adapters truthfully report `unavailable` and never fake a grant. Device/native grant/deny paths remain unverified.
+- [ ] **T6.5 Permission unlock scenes** (usage "Sight", battery "Awake", notifications, Health) with the permission state machines and a skip path; re-check on resume. **Done when:** each path works when granted, denied and skipped. — UI and service are implemented; Phase 8 added real usage/battery/Health adapters, special-access Allow flows and AppState resume rechecks. Skip remains respected and unavailable paths never fake a grant. The granted/denied/skipped matrix remains device-unverified.
 - [ ] **T6.6 Schedule setup:** Complete Day time, plan length (1 or 2), morning reveal time, day boundary, quiet hours, auto-run. **Done when:** settings persist and drive the engine. — Persistence, validation and two-day plan generation are implemented and boundary settings drive the app clock; auto-run and Complete Day delivery still need the Phase 8/10 background worker, and the full matrix is not device-verified.
 - [x] **T6.7 Awakening finalization:** run the awakening orchestrator (live or mock), planning pulse, fallback if offline, then the first plan reveal. **Done when:** a new user reaches a valid first plan in every provider state. — Finalization archives the letter, runs live/mock/fallback with validated two-day-capable plans, marks completion once, sets `reveal_pending_date`, and routes to the first plan; live API remains unverified without a key (mock/fallback/retry are tested).
 - [x] **T6.8 Question card sheet** (design.md 13.6 and 15.13) with five input types, one-tap answering, quiet Skip, answers recorded and queued for the next run. **Done when:** each type works and never covers a running quest. — `QuestionHost` polls while Space is visible and `src/services/questions.ts` enforces one/multi/ranking/slider/text validation, two-card daily budget, sealed-question gating, running-quest blocking, pending-only double-tap safety, event-log queuing and close-runner digest integration; app and service tests cover the matrix.
-- [ ] **T6.9 Settings screens** (design.md 15.14): letter edit, goals, mode (lock-in respected), persona, plan length, times, auto-run, signal toggles, overrides, AI provider (base URL, model, key, test connection, mock or live), sound and haptics, export data, reset progress. **Done when:** every setting changes real behavior. — All listed surfaces exist; sound/haptics, notification handler, schedule/plan length/day boundary, overrides, keyboard provider config/test, export/reset and mode/persona are wired. Usage/health signals and auto-run are not executable until Phase 8/10 native work, so the screen says so honestly; remaining device QA is pending.
+- [ ] **T6.9 Settings screens** (design.md 15.14): letter edit, goals, mode (lock-in respected), persona, plan length, times, auto-run, signal toggles, overrides, AI provider (base URL, model, key, test connection, mock or live), sound and haptics, export data, reset progress. **Done when:** every setting changes real behavior. — All listed surfaces exist; Phase 8 activates usage/Health collectors, watcher/overlay toggles and live system-access rows. Sound/haptics, notification handler, schedule/plan length/day boundary, overrides, provider config/test, export/reset and mode/persona are wired. Auto-run still needs Phase 10 background work; native settings behavior and device QA remain pending.
 - [x] **T6.10 Override runtime effects** (sick, travel, exams, leave me alone) per 9.5. **Done when:** penalties suspended, interrupts off, plan shrunk, Core resting. — `applyOverrideToDate` shrinks today to the least burden/current quest, shutdown widens to sealed events and questions, missed-day cuts are suspended, Space shows Core resting, and settings expose expiry/clear; service tests cover shrink/keep-in-progress/expiry. On-device interrupt delivery remains Phase 8.
 
 ---
@@ -1149,19 +1162,19 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 8: Native and platform integrations (Milestone M3)
 
-- [ ] **T8.1 Scaffold `modules/system-eyes`** (Android only) with the TS facade and a trivial call proven from JS. **Done when:** the dev build calls native and returns a value.
-- [ ] **T8.2 Usage access:** permission check, settings intent, `getUsageDigest`, `CategoryResolver` (category-only output), `<queries>` for launcher visibility. **Done when:** the digest returns plausible category minutes on a real device and never exposes package names to JS.
-- [ ] **T8.3 Digest integration:** usage digest into the daily digest behind the user toggle. **Done when:** off means nothing is read or sent.
-- [ ] **T8.4 Watcher service:** foreground service (`specialUse`), once-a-minute evaluation, `RuleStore`, native budget mirror (caps, cooldowns, quiet hours, override flag), rule export from `compile`. **Done when:** a scroll-threshold rule fires at the right time with the app killed.
-- [ ] **T8.5 Event sink and drain:** `events.jsonl` writer, `drainEvents`, JS reconciliation into the engine. **Done when:** an interrupt accepted while JS was dead is reflected correctly after next open.
-- [ ] **T8.6 Interrupt tier 3:** heads-up notification with Accept and Decline actions. **Done when:** works on all supported versions.
-- [ ] **T8.7 Interrupt tier 2:** full-screen intent with `canUseFullScreenIntent()` check and fallback to tier 3. **Done when:** correct on Android 13 and 14 or newer.
-- [ ] **T8.8 Interrupt tier 1:** native overlay view mirroring design.md 15.4 (tokens, fonts, radii). **Done when:** looks identical in structure to the JS interrupt screen and falls back if the permission is revoked.
-- [ ] **T8.9 Interrupt route in JS** (`app/interrupt.tsx`) and the result flow (accept, decline, expire) with rewards and stakes applied by the engine. **Done when:** all three outcomes tested.
-- [ ] **T8.10 Health Connect:** availability, permission, `getDaySummary`, quest verification via health, digest part. **Done when:** a steps quest completes from real data and revoked permission degrades gracefully.
-- [ ] **T8.11 System helpers:** battery exemption, exact alarm, OEM guidance. **Done when:** each opens the right screen and state re-checks on resume.
-- [ ] **T8.12 Boot receiver** restarts the watcher and notification reconciliation. **Done when:** survives a reboot.
-- [ ] **T8.13 `withSystemEyes` plugin** adding permissions, service, receiver and queries; `withProguardRules` keep rules. **Done when:** a clean prebuild and a release build include everything and the release APK runs the watcher.
+- [ ] **T8.1 Scaffold `modules/system-eyes`** (Android only) with the TS facade and a trivial call proven from JS. **Done when:** the dev build calls native and returns a value. — Local `file:` module, Android Expo config and typed facade are implemented; autolinking resolves `SystemEyesModule` and the unavailable fallback returns version 0 in JS-only environments. A dev-build `getModuleVersion()` call remains unverified because this host has no Android SDK/device.
+- [ ] **T8.2 Usage access:** permission check, settings intent, `getUsageDigest`, `CategoryResolver` (category-only output), `<queries>` for launcher visibility. **Done when:** the digest returns plausible category minutes on a real device and never exposes package names to JS. — Kotlin permission/settings/digest/category aggregation is implemented; JS receives only category totals. Launcher queries and overrides are present; resolver host checks pass. Plausible real-device usage data remains open.
+- [x] **T8.3 Digest integration:** usage digest into the daily digest behind the user toggle. **Done when:** off means nothing is read or sent. — `collectDigestSignals` checks toggles before any bridge/Health call, normalizes through `buildSignalDigest`, and nightly appends the resulting section before prompting. Tests prove both-off produces no reads/text, usage-off never touches Health (and vice versa), no-access reads nothing, and package-like keys never reach output.
+- [ ] **T8.4 Watcher service:** foreground service (`specialUse`), once-a-minute evaluation, `RuleStore`, native budget mirror (caps, cooldowns, quiet hours, override flag), rule export from `compile`. **Done when:** a scroll-threshold rule fires at the right time with the app killed. — Once-a-minute specialUse service, per-rule usage windows, authored event windows, per-day fired IDs and native budget/app-day mirror are implemented. Only standalone scroll leaves are native-eligible; compound conditions fail closed. Watch IDs are plan-derived across compile seeds. 29 host-Kotlin checks pass; app-killed timing and FGS behavior require a device.
+- [x] **T8.5 Event sink and drain:** `events.jsonl` writer, `drainEvents`, JS reconciliation into the engine. **Done when:** an interrupt accepted while JS was dead is reflected correctly after next open. — Native drain is two-phase (`draining` file retained until `ackEvents`); JS commits one SQLite transaction with exact-line `event_log` receipts before ack. Tests cover accepted/declined offline actions, hidden quests, contingency rules, native budget mirroring and crash/replay idempotence. Device file-I/O QA remains open.
+- [ ] **T8.6 Interrupt tier 3:** heads-up notification with Accept and Decline actions. **Done when:** works on all supported versions. — High-importance channel, heads-up notification, action receiver, persisted outcomes and interrupt deep links are implemented. Supported-version notification/device QA remains open.
+- [ ] **T8.7 Interrupt tier 2:** full-screen intent with `canUseFullScreenIntent()` check and fallback to tier 3. **Done when:** correct on Android 13 and 14 or newer. — API 34+ permission check, full-screen route PendingIntent and tier-3 fallback are implemented; a native full-screen Activity remains as launch-intent fallback. Android 13/14+ behavior is unverified.
+- [ ] **T8.8 Interrupt tier 1:** native overlay view mirroring design.md 15.4 (tokens, fonts, radii). **Done when:** looks identical in structure to the JS interrupt screen and falls back if the permission is revoked. — Explicit app opt-in + OS permission gate, native token layout, quest/reward/stake labels and fallback tiers are implemented. Bricolage Grotesque/Figtree resources and licenses are bundled for native rendering. Visual parity, font scaling and permission-revocation fallback need device QA.
+- [x] **T8.9 Interrupt route in JS** (`app/interrupt.tsx`) and the result flow (accept, decline, expire) with rewards and stakes applied by the engine. **Done when:** all three outcomes tested. — Route handles Accept/Continue, Decline and `start_within` expiry; native and JS callers share `interruptFlow`. Accept starts the quest and close pays once; declined/expired outcomes feed close. D-064 adds shared numeric stake previews and balance-capped xp/gold/streak settlement with explicit Complete Day losses. Tests cover all outcomes, offline accept reward payout and the declined interrupt's exact ledger stake.
+- [ ] **T8.10 Health Connect:** availability, permission, `getDaySummary`, quest verification via health, digest part. **Done when:** a steps quest completes from real data and revoked permission degrades gracefully. — SDK availability, three read permissions, paginated aggregation, permission-checked short day cache, digest section and quest gate are implemented. Available-but-below-target blocks; disabled/unavailable/revoked access falls back honestly to self-report without reading. Tests cover aggregation, thresholds, pagination, cache and revocation; real steps/provider behavior remains device-open.
+- [ ] **T8.11 System helpers:** battery exemption, exact alarm, OEM guidance. **Done when:** each opens the right screen and state re-checks on resume. — Native battery/exact-alarm/full-screen/overlay/OEM intents and live checks are exposed in Shared signals; usage/battery/Health awakening adapters also recheck on resume. Exact timing stays optional and no exact schedule is created here. Correct screens across Android/OEM variants remain device-open.
+- [ ] **T8.12 Boot receiver** restarts the watcher and notification reconciliation. **Done when:** survives a reboot. — BOOT_COMPLETED restarts only when watcher opt-in and Usage Access still hold; native event files remain durable for next-open reconciliation and boot-start failures are contained. Actual reboot/OEM auto-start and notification restoration remain unverified.
+- [ ] **T8.13 `withSystemEyes` plugin** adding permissions, service, receiver and queries; `withProguardRules` keep rules. **Done when:** a clean prebuild and a release build include everything and the release APK runs the watcher. — Two clean prebuild inspections passed (plus final config verification): permissions/service/receivers/activity/queries, Health permissions + MainActivity delegate and native keep rules are present. Autolinking resolves the local module. Release APK compilation/R8/runtime watcher verification remains open; no APK build was triggered (D-039).
 
 ---
 
@@ -1318,6 +1331,11 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-061 | Insight candidates carry schema-validated evidence (`completions_before`, `category_completion`, `streak_gte`, `total_completions_gte`); plain strings never render. The close-day pipeline and the board both verify evidence against the last 14 days + progress before anything is shown | plan.md insight contract requires supporting data; unverifiable claims must never reach the screen |
 | D-062 | Big moments are queued through `src/services/bigMoments.ts` and rendered as one Moment at a time by the root layout; class_change exists as an entry point but nothing produces class changes yet (weekly does not emit them) | Rank/title/dungeon/boss moments needed a single pipeline immune to call-site timing; class change is honest about its missing producer rather than faked |
 | D-063 | Rest passes mark a date in the `rest_days` setting which the missed-day reconciliation honors (no schema column exists for day_type on the days table); the xp boost is stored per date in `xp_boosts` and consumed by the close; interrupt cap/cooldown persist in `interrupt_state` and are enforced in sealed-events evaluation | These effects must survive restarts and be enforced where the effects actually happen, not where the UI happens to call them |
+| D-064 | Numeric quest stakes default to 25% of the quest's base (no-streak, no-boost) xp or gold reward per level, rounded with a minimum of 1; xp/gold settlement is capped at the available balance, and a streak stake subtracts its level after the close-day streak update. The same `questStake` helper drives native/JS previews and engine settlement; close reports gross earnings and actual losses separately | The source documents define kind/level but no numeric formula; a quest-relative default keeps the visible interrupt cost small, deterministic and proportional without inventing another wallet or allowing negative balances |
+| D-065 | Watch-rule IDs are plan-derived and independent of nightly compile seeds. Only a standalone `scroll_minutes_gte` condition is native-eligible; compound conditions fail closed instead of firing on a subset. Native rules use their own trailing usage window, authored event window and per-app-day fired IDs | JS must be able to reconcile events after process death, and native evaluation must never broaden an authored condition or misfire from the wrong time window |
+| D-066 | Native event drain is `drain → one SQLite transaction → acknowledge`; the draining file survives until ack and exact-line `event_log` receipts make replay idempotent. Accepted/declined native actions reconcile through the same quest state machine as the JS interrupt route, with 45/90-minute cooldowns | Read-then-delete could lose an action if the process died before SQLite committed; receipts make a crash between commit and ack safe as well |
+| D-067 | Usage/Health toggles are checked before every collector read. Health verification blocks only when data is available and below target; disabled, unavailable, unsupported or revoked access degrades to explicit self-report. The digest cache is short-lived, per day, and permission-checked before every hit | Optional signals must never leak after opt-out/revocation, and lack of an optional provider must not make quests impossible; real contrary data must still matter |
+| D-068 | The watcher starts only with `usage_signals` + OS Usage Access and stops when either is removed. Interrupt tiers are explicit overlay opt-in + permission → permitted full-screen intent → heads-up notification; native budget state includes the configurable app-day boundary and Accept/Decline cooldowns | Background detection and takeovers are high-intrusion capabilities, so they require independent consent and must follow the same clock/budget semantics as JS |
 
 ---
 
@@ -1349,12 +1367,43 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 5 | Core loop screens (M1) | code complete (T5.1–T5.11; 458 tests + 14-day headless simulation green). T5.12 in-app 7-day playthrough and per-screen visual QA await an Android device; Vault/You remain minimal until Phase 7 | 2026-12-15 |
 | 6 | Awakening, questions, settings | code complete (T6.1–T6.4, T6.7, T6.8, T6.10; 502 tests + 14-day headless simulation green). T6.5/T6.6/T6.9 partial: permission/signal/auto-run paths need the Phase 8 native bridge, and per-screen device QA awaits a device/emulator | 2026-12-16 |
 | 7 | Rewards screens (M2) | code complete (T7.1–T7.10; 540 tests; 14-day sim covers gates/codex/market/ledger reconciliation and a mode change). Device QA pending (hold feel, haptics, Gate visuals); class-change producer absent | 2026-12-16 |
-| 8 | Native and integrations (M3) | not started | |
+| 8 | Native and integrations (M3) | code complete with device acceptance open (T8.3/T8.5/T8.9 checked; 564 tests + 29 host-Kotlin checks + 14-day sim green; clean prebuild/autolinking verified). T8.1/2/4/6–8/10–13 await Android SDK build and real device/OEM QA; no device verification claimed | 2026-12-18 |
 | 9 | Embeddings | not started | |
 | 10 | Notifications and background | not started | |
 | 11 | Hardening and release (M4) | not started | |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-18
+Worked on (task ids): T8.1-T8.13 (Phase 8 code complete; M3 device pass open)
+Done: Local Android Expo module + typed JS facade; category-only usage digest;
+  once-a-minute specialUse watcher with stable plan-derived rules, native
+  eligibility/windows/fired IDs, caps/cooldowns/quiet hours/app-day mirror;
+  opt-in overlay → full-screen → heads-up delivery with Accept/Decline deep
+  links and bundled Bricolage/Figtree resources. Crash-safe two-phase event
+  drain reconciles interrupts, hidden quests and contingency rules with
+  idempotent event_log receipts. Root boot/resume and post-plan sync wired.
+  Shared signals now shows live native state and system helpers; awakening
+  special-access flows recheck on resume. Health Connect availability,
+  permission, paginated summaries, permission-checked cache, digest and quest
+  gate implemented; off/revoked means no read and honest self-report fallback.
+  Interrupt route covers accept/decline/expire; D-064 adds shared numeric
+  stake previews and balance-capped close-day settlement/loss reporting.
+  Clean prebuild contains watcher components, Health permissions/delegate and
+  ProGuard rules; autolinking resolves system-eyes. 564 tests / 66 suites,
+  29 host-Kotlin checks, lint/types/design/memory checks and 14-day sim green.
+Decisions made (ids): D-064..D-068
+Problems / blockers:
+  - No Android SDK/emulator/device on host: the Android/Expo Kotlin layer was
+    not compiled and no dev/release APK was built or run. Only pure Kotlin core
+    is host-tested; native service/notification/overlay/Health behavior needs
+    a real build and device/OEM matrix.
+  - T8.1/2/4/6/7/8/10/11/12/13 stay unchecked for their device acceptance:
+    native call, plausible usage data, app-killed fire, notification tiers,
+    overlay parity/revocation, real steps, settings intents, reboot, R8/release.
+  - Hermes remains unverifiable locally (known SIGILL); no APK build triggered.
+Next: owner Android build/device pass to close M3; Phase 9 can follow the
+  Phase 8 commit without implying that device acceptance has happened.
 ```
 Date: 2026-12-16
 Worked on (task ids): T7.1-T7.10 (Phase 7 code complete)

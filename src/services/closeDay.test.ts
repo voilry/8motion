@@ -75,8 +75,8 @@ describe('closeDayFor', () => {
     expect(result.insight).toBe('Your best output follows your worst mornings');
 
     const ledger = new LedgerRepo(db);
-    expect(ledger.balance('xp')).toBe(result.xpEarned);
-    expect(ledger.balance('gold')).toBe(result.goldEarned);
+    expect(ledger.balance('xp')).toBe(result.xpEarned - result.xpLost);
+    expect(ledger.balance('gold')).toBe(result.goldEarned - result.goldLost);
     expect(ledger.balance('keys')).toBe(result.keysEarned);
 
     expect(new QuestsRepo(db).get(byKey(compiled, 'floor-2').id)!.state).toBe('expired');
@@ -90,14 +90,14 @@ describe('closeDayFor', () => {
     const progress = new ProgressRepo(db).get();
     expect(progress.level).toBe(result.level);
     expect(progress.streak).toBe(result.streak);
-    expect(progress.totalBankedXp).toBe(result.xpEarned);
+    expect(progress.totalBankedXp).toBe(result.xpEarned - result.xpLost);
 
     // A second close pays nothing.
     const again = closeDayFor(db, DATE, { now: T0 + 7200_000 });
     expect(again.alreadyClosed).toBe(true);
     expect(again.xpEarned).toBe(0);
-    expect(ledger.balance('xp')).toBe(result.xpEarned);
-    expect(ledger.balance('gold')).toBe(result.goldEarned);
+    expect(ledger.balance('xp')).toBe(result.xpEarned - result.xpLost);
+    expect(ledger.balance('gold')).toBe(result.goldEarned - result.goldLost);
     expect(ledger.balance('keys')).toBe(result.keysEarned);
   });
 

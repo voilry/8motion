@@ -134,3 +134,56 @@ describe('14-day scripted simulation (hard mode)', () => {
     expect(state.streak).toBe(12);
   });
 });
+
+describe('quest stakes at close', () => {
+  it('settles failed xp/gold/streak stakes but never penalizes a completion', () => {
+    const engine = createEngine({ rng: () => 0.5 });
+    const state = initialEngineState({ totalBankedXp: 100, gold: 20, streak: 5, bestStreak: 5 });
+    const result = engine.closeDay(state, '2026-03-16', [
+      {
+        questId: 'xp-failed', kind: 'interrupt', outcome: 'failed', difficulty: 3,
+        rewardMultiplier: 1, isBossFloor: false, stakes: { kind: 'xp', level: 1 },
+      },
+      {
+        questId: 'gold-failed', kind: 'normal', outcome: 'failed', difficulty: 3,
+        rewardMultiplier: 1, isBossFloor: false, stakes: { kind: 'gold', level: 2 },
+      },
+      {
+        questId: 'streak-failed', kind: 'normal', outcome: 'failed', difficulty: 3,
+        rewardMultiplier: 1, isBossFloor: false, stakes: { kind: 'streak', level: 2 },
+      },
+      {
+        questId: 'completed', kind: 'interrupt', outcome: 'completed', difficulty: 3,
+        rewardMultiplier: 1, isBossFloor: false, stakes: { kind: 'xp', level: 3 },
+      },
+    ]);
+
+    expect(result.summary).toMatchObject({ xpLost: 9, goldLost: 9, streakLost: 2 });
+    expect(result.state).toMatchObject({ totalBankedXp: 130, gold: 30, streak: 4, bestStreak: 5 });
+    expect(result.ledger.filter((entry) => entry.reason === 'quest_stake')).toEqual([
+      expect.objectContaining({ currency: 'xp', amount: -9, refId: 'xp-failed' }),
+      expect.objectContaining({ currency: 'gold', amount: -9, refId: 'gold-failed' }),
+    ]);
+  });
+
+  it('caps currency losses at the available balance', () => {
+    const engine = createEngine({ rng: () => 0.5 });
+    const result = engine.closeDay(
+      initialEngineState({ totalBankedXp: 2, gold: 1 }),
+      '2026-03-16',
+      [
+        {
+          questId: 'xp-failed', kind: 'interrupt', outcome: 'failed', difficulty: 3,
+          rewardMultiplier: 1, isBossFloor: false, stakes: { kind: 'xp', level: 3 },
+        },
+        {
+          questId: 'gold-failed', kind: 'interrupt', outcome: 'failed', difficulty: 3,
+          rewardMultiplier: 1, isBossFloor: false, stakes: { kind: 'gold', level: 3 },
+        },
+      ],
+    );
+    expect(result.summary).toMatchObject({ xpLost: 2, goldLost: 1 });
+    expect(result.state.totalBankedXp).toBe(0);
+    expect(result.state.gold).toBe(0);
+  });
+});

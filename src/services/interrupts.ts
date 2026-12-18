@@ -9,7 +9,7 @@
 import type { SqlDatabase } from '../data/db/driver';
 import { SettingsRepo } from '../data/repositories/settings';
 import { BUDGETS, MARKET } from '../engine/constants';
-import { appDayOf } from '../engine/clock';
+import { appDayFor } from './appSettings';
 
 const KEY = 'interrupt_state';
 
@@ -21,7 +21,7 @@ export interface InterruptState {
 }
 
 function read(db: SqlDatabase, now: Date): InterruptState {
-  const today = appDayOf(now);
+  const today = appDayFor(db, now);
   const stored = new SettingsRepo(db).get<InterruptState>(KEY);
   if (!stored || stored.date !== today) {
     return { date: today, firedCount: 0, cooldownUntil: 0, extraBudget: 0 };
@@ -48,6 +48,21 @@ export function recordInterruptFired(db: SqlDatabase, now: Date = new Date()): v
   state.firedCount += 1;
   state.cooldownUntil = now.getTime() + MARKET.interruptCooldownOnFireMin * 60_000;
   write(db, state);
+}
+
+/** Accepted interrupts cool down for 45m; declined interrupts for 90m. */
+export function recordInterruptOutcome(
+  db: SqlDatabase,
+  accepted: boolean,
+  now: Date = new Date(),
+): InterruptState {
+  const state = read(db, now);
+  const minutes = accepted
+    ? BUDGETS.interruptCooldownAfterAcceptMin
+    : BUDGETS.interruptCooldownAfterDeclineMin;
+  state.cooldownUntil = now.getTime() + minutes * 60_000;
+  write(db, state);
+  return state;
 }
 
 /** The market effect: cooldown cleared, one extra interrupt allowed today. */

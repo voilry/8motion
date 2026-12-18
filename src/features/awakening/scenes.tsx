@@ -4,7 +4,7 @@
  * is persisted before the scene advances, so process death resumes mid-flow.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -509,15 +509,22 @@ export function PermissionScene({
   useEffect(() => {
     if (readPermissions(db)[spec.key] === 'skipped') return;
     let cancelled = false;
-    void recheckPermission(db, spec.key, PERMISSION_ADAPTERS[spec.key])
-      .then((next) => {
-        if (cancelled) return;
-        setStates((current) => ({ ...current, [spec.key]: next }));
-        patch({ permissionStates: { ...draft.permissionStates, [spec.key]: next } });
-      })
-      .catch(() => undefined);
+    const recheck = () => {
+      void recheckPermission(db, spec.key, PERMISSION_ADAPTERS[spec.key])
+        .then((next) => {
+          if (cancelled) return;
+          setStates((current) => ({ ...current, [spec.key]: next }));
+          patch({ permissionStates: { ...draft.permissionStates, [spec.key]: next } });
+        })
+        .catch(() => undefined);
+    };
+    recheck();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') recheck();
+    });
     return () => {
       cancelled = true;
+      subscription.remove();
     };
     // draft is a snapshot; this effect runs only when the scene mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -545,7 +552,7 @@ export function PermissionScene({
       : stored === 'denied'
         ? 'Denied. It stays quiet.'
         : stored === 'unavailable'
-          ? 'Not available in this build yet. It stays off.'
+          ? 'Not available on this device. It stays off.'
           : stored === 'skipped'
             ? 'Skipped for now.'
             : null;

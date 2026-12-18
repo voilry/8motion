@@ -55,6 +55,10 @@ export interface WatchRule {
   refId: string;
   kind: 'scroll_minutes_gte';
   params: { minutes: number; windowMin: number; categories: string[] };
+  /** Only a standalone scroll leaf is safe to evaluate natively. */
+  nativeEligible: boolean;
+  /** Authored sealed-event wall-clock window; contingency rules have none. */
+  window: { start: string; end: string } | null;
 }
 
 export interface CompiledPlan {
@@ -105,8 +109,10 @@ function watchRulesFor(
   source: 'sealed' | 'rule',
   refId: string,
   seedBase: string,
+  window: { start: string; end: string } | null,
 ): WatchRule[] {
   const rules: WatchRule[] = [];
+  const nativeEligible = 'leaf' in cond && cond.leaf === 'scroll_minutes_gte';
   for (const leaf of collectLeaves(cond)) {
     if ('leaf' in leaf && leaf.leaf === 'scroll_minutes_gte') {
       rules.push({
@@ -115,6 +121,8 @@ function watchRulesFor(
         refId,
         kind: 'scroll_minutes_gte',
         params: { minutes: leaf.n, windowMin: leaf.windowMin, categories: leaf.categories },
+        nativeEligible,
+        window,
       });
     }
   }
@@ -137,6 +145,14 @@ function rollFireInstant(ev: SealedEvent, days: LocalDate[], seed: string): numb
   const [y, m, d] = day.split('-').map(Number);
   const base = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
   return base + offsetMin * 60_000;
+}
+
+/** Scroll-threshold rules across sealed events and contingency rules (T8.4). */
+export function extractWatchRules(plan: Plan, seed: string): WatchRule[] {
+  return [
+    ...plan.sealed.flatMap((ev) => watchRulesFor(ev.condition, 'sealed', ev.id, seed, ev.window)),
+    ...plan.rules.flatMap((rule) => watchRulesFor(rule.condition, 'rule', rule.id, seed, null)),
+  ];
 }
 
 export function compilePlan(input: unknown, opts: CompileOptions = {}): CompiledPlan {
@@ -252,10 +268,8 @@ export function compilePlan(input: unknown, opts: CompileOptions = {}): Compiled
     };
   });
 
-  const watchRules: WatchRule[] = [
-    ...plan.sealed.flatMap((ev) => watchRulesFor(ev.condition, 'sealed', ev.id, seed)),
-    ...plan.rules.flatMap((rule) => watchRulesFor(rule.condition, 'rule', rule.id, seed)),
-  ];
+  // Watch ids must survive a fresh JS process; timing rolls still use `seed`.
+  const watchRules: WatchRule[] = extractWatchRules(plan, plan.planId);
 
   const fingerprint = [
     plan.planId,

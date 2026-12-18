@@ -37,6 +37,9 @@ export interface CloseDayResult {
   xpEarned: number;
   goldEarned: number;
   keysEarned: number;
+  xpLost: number;
+  goldLost: number;
+  streakLost: number;
   levelsGained: number;
   level: number;
   xpIntoLevel: number;
@@ -65,6 +68,9 @@ export function closeDayFor(
       xpEarned: 0,
       goldEarned: 0,
       keysEarned: 0,
+      xpLost: 0,
+      goldLost: 0,
+      streakLost: 0,
       levelsGained: 0,
       level: new ProgressRepo(db).get().level,
       xpIntoLevel: new ProgressRepo(db).get().xpIntoLevel,
@@ -88,6 +94,8 @@ export function closeDayFor(
     difficulty: q.difficulty,
     // A used xp boost lifts this day's rewards once, at close (T7.5).
     rewardMultiplier: q.rewardMultiplier * xpBoost,
+    stakeRewardMultiplier: q.rewardMultiplier,
+    stakes: q.stakes,
     isBossFloor: q.isBoss,
   }));
 
@@ -165,6 +173,9 @@ export function closeDayFor(
     xpEarned: summary.xpEarned,
     goldEarned: summary.goldEarned,
     keysEarned: summary.keysEarned,
+    xpLost: summary.xpLost,
+    goldLost: summary.goldLost,
+    streakLost: summary.streakLost,
     levelsGained: summary.levelsGained,
     level: state.level,
     xpIntoLevel: state.xpIntoLevel,

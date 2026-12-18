@@ -7,8 +7,8 @@
  *   streakBonus = min(2% × consecutive closed days, 30%)
  *   partial completion pays 50%
  */
-import { LEVELS, REWARDS } from '../constants';
-import type { Rank } from '../types';
+import { LEVELS, REWARDS, STAKES } from '../constants';
+import type { Rank, Stakes } from '../types';
 
 export function xpToNext(level: number): number {
   const l = Math.max(1, Math.floor(level));
@@ -75,6 +75,33 @@ export function questReward({ difficulty, rewardMultiplier, streakDays, partial 
   if (partial) xp *= REWARDS.partialFraction;
   xp = Math.round(xp);
   return { xp, gold: Math.floor(xp / 2), baseXp, streakBonus };
+}
+
+export interface QuestStakePreview {
+  kind: Stakes['kind'];
+  /** Nominal loss; settlement caps xp/gold at the available balance. */
+  amount: number;
+}
+
+/** One shared preview/settlement rule (D-064). Streak amount is days. */
+export function questStake(input: {
+  difficulty: number;
+  rewardMultiplier: number;
+  stakes: Stakes;
+}): QuestStakePreview {
+  const { stakes } = input;
+  if (stakes.level <= 0 || stakes.kind === 'none') return { kind: 'none', amount: 0 };
+  if (stakes.kind === 'streak') return { kind: 'streak', amount: stakes.level };
+  const base = questReward({
+    difficulty: input.difficulty,
+    rewardMultiplier: input.rewardMultiplier,
+    streakDays: 0,
+  });
+  const reward = stakes.kind === 'xp' ? base.xp : base.gold;
+  return {
+    kind: stakes.kind,
+    amount: Math.max(1, Math.round(reward * STAKES.rewardFractionPerLevel * stakes.level)),
+  };
 }
 
 /**

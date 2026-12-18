@@ -251,6 +251,11 @@ export default function CompleteDayScreen() {
   if (criticals > 0) rollParts.push(criticals === 1 ? 'Critical' : `${criticals} criticals`);
   if (bonuses > 0) rollParts.push(bonuses === 1 ? 'Bonus' : `${bonuses} bonuses`);
   const earnedNothing = result.xpEarned === 0 && result.goldEarned === 0 && result.keysEarned === 0;
+  const stakeLosses = [
+    result.xpLost > 0 ? `−${result.xpLost} xp` : null,
+    result.goldLost > 0 ? `−${result.goldLost} gold` : null,
+    result.streakLost > 0 ? `−${result.streakLost} streak days` : null,
+  ].filter((part): part is string => part !== null);
 
   return (
     <Background glow={0.04} active={false}>
@@ -335,6 +340,12 @@ export default function CompleteDayScreen() {
                 {rollParts.length > 0 ? (
                   <Text variant="label" tone="ember">
                     {rollParts.join(' · ')}
+                  </Text>
+                ) : null}
+
+                {stakeLosses.length > 0 ? (
+                  <Text variant="label" tone="clay">
+                    {stakeLosses.join(' · ')} lost to stakes.
                   </Text>
                 ) : null}
 

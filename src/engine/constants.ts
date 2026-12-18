@@ -36,6 +36,11 @@ export const REWARDS = {
   /** Rank-up overflow xp carries into the next level. */
 } as const;
 
+export const STAKES = {
+  /** Per level: fraction of the quest's base (no-streak) xp/gold reward. */
+  rewardFractionPerLevel: 0.25,
+} as const;
+
 export const ROLL = {
   /** normal / bonus / critical; must sum with normal + bonus <= 1. */
   normal: 0.8,

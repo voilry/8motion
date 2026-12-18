@@ -2,6 +2,7 @@ import {
   applyXp,
   nextStreak,
   questReward,
+  questStake,
   rankForLevel,
   streakBonusDays,
   xpToNext,
@@ -92,6 +93,26 @@ describe('questReward', () => {
   it('clamps out-of-range difficulty into the table', () => {
     expect(questReward({ difficulty: 0 as 1, rewardMultiplier: 1, streakDays: 0 }).xp).toBe(10);
     expect(questReward({ difficulty: 9 as 5, rewardMultiplier: 1, streakDays: 0 }).xp).toBe(80);
+  });
+});
+
+describe('questStake', () => {
+  it('uses 25% of the base quest reward per level, without streak bonuses', () => {
+    expect(
+      questStake({ difficulty: 3, rewardMultiplier: 1, stakes: { kind: 'xp', level: 1 } }),
+    ).toEqual({ kind: 'xp', amount: 9 });
+    expect(
+      questStake({ difficulty: 3, rewardMultiplier: 1, stakes: { kind: 'gold', level: 2 } }),
+    ).toEqual({ kind: 'gold', amount: 9 });
+  });
+
+  it('uses levels as streak days and has a zero no-op stake', () => {
+    expect(
+      questStake({ difficulty: 3, rewardMultiplier: 1, stakes: { kind: 'streak', level: 3 } }),
+    ).toEqual({ kind: 'streak', amount: 3 });
+    expect(
+      questStake({ difficulty: 3, rewardMultiplier: 1, stakes: { kind: 'none', level: 0 } }),
+    ).toEqual({ kind: 'none', amount: 0 });
   });
 });
 

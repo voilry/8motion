@@ -22,6 +22,7 @@ import { Input } from '@/ui/Input';
 import { Notice } from '@/ui/Notice';
 import { Text } from '@/ui/Text';
 import { Group, Note, SelectRow, SettingsScreen } from '@/features/settings/SettingsKit';
+import { syncSystemEyes } from '@/services/nativeWatch';
 
 const KIND_LABEL: Record<OverrideKind, string> = {
   sick: 'Sick',
@@ -62,6 +63,7 @@ export default function OverridesScreen() {
     setError(null);
     try {
       setOverride(db, kind, until.trim() === '' ? null : until.trim());
+      void syncSystemEyes(db).catch(() => undefined);
       setNotice(`${KIND_LABEL[kind]} override is on.`);
       refresh();
     } catch (err) {
@@ -71,6 +73,7 @@ export default function OverridesScreen() {
 
   const clear = () => {
     clearOverride(db);
+    void syncSystemEyes(db).catch(() => undefined);
     setNotice('Override cleared.');
     refresh();
   };

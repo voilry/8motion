@@ -37,6 +37,8 @@ import { readDayBoundary, scheduledPlanDates } from '../services/appSettings';
 import type { ChatUsage } from './provider/types';
 import type { LocalDate, Plan } from '../engine/types';
 import { regenerateMap } from './memory/map';
+import { collectDigestSignals } from '../services/digestSignals';
+import { syncSystemEyes } from '../services/nativeWatch';
 
 export interface NightlyDeps {
   db: SqlDatabase;
@@ -233,17 +235,23 @@ function readLatestPlan(db: SqlDatabase): Plan | null {
   }
 }
 
-function persistValidated(
+async function persistValidated(
   db: SqlDatabase,
   plan: Plan,
   seed: string | undefined,
   now: Date,
-): string {
+): Promise<string> {
   const compiled = compilePlan(plan, {
     now: now.getTime(),
     seed: seed ?? `nightly-${now.getTime()}`,
   });
   new PlansRepo(db).insertCompiled(plan, compiled);
+  try {
+    await syncSystemEyes(db, now);
+  } catch (error) {
+    // Planning must not fail because a native permission/module is unavailable.
+    logger.warn('native-watch', 'post-plan watcher sync failed', { error: String(error) });
+  }
   return plan.planId;
 }
 
@@ -296,7 +304,14 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     } catch {
       logger.warn('nightly', 'MAP.md unreadable; continuing without it');
     }
-    const digest = deps.digestText ?? defaultDigest(db, today);
+    const baseDigest = deps.digestText ?? defaultDigest(db, today);
+    let digest = baseDigest;
+    try {
+      const signals = await collectDigestSignals(db, now);
+      if (signals) digest = `${baseDigest}\n${signals}`;
+    } catch (error) {
+      logger.warn('nightly', 'optional signals could not be collected', { error: String(error) });
+    }
     const systemPrompt = stablePrefix(progress.persona, progress.mode);
     const task =
       `Plan the ${forDates.length === 1 ? 'day' : `next ${forDates.length} days`} starting ${forDates[0]}. ` +
@@ -376,7 +391,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
     }
 
     if (plan) {
-      const planId = persistValidated(db, plan, deps.seed, now);
+      const planId = await persistValidated(db, plan, deps.seed, now);
       await afterglow(
         deps,
         runId,
@@ -390,7 +405,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
       now: now.getTime(),
       seed: deps.seed,
     });
-    const planId = persistValidated(db, fallback, deps.seed, now);
+    const planId = await persistValidated(db, fallback, deps.seed, now);
     logger.warn('nightly', 'planning failed; used fallback plan', { lastError, runId });
     await afterglow(
       deps,
@@ -413,7 +428,7 @@ export async function runNightlyPlan(deps: NightlyDeps): Promise<NightlyResult> 
         now: now.getTime(),
         seed: deps.seed,
       });
-      planId = persistValidated(db, fallback, deps.seed, now);
+      planId = await persistValidated(db, fallback, deps.seed, now);
     } catch (fallbackErr) {
       logger.error('nightly', 'fallback failed too', { error: String(fallbackErr) });
     }

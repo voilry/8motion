@@ -42,6 +42,12 @@ export function subscribeSealedEvents(listener: SealedListener): () => void {
   };
 }
 
+/** Native drain and in-process evaluation announce through the same queue. */
+export function announceSealedEvents(fired: FiredSealedEvent[]): void {
+  if (fired.length === 0) return;
+  for (const listener of listeners) listener(fired);
+}
+
 const DEFAULT_BOUNDARY = 4;
 
 export function evaluateSealedEvents(
@@ -164,7 +170,10 @@ export function evaluateSealedEvents(
         [ev.plan_id, ev.payload_ref, today],
       );
       if (quest) {
-        db.run(`UPDATE quests SET state = 'offered' WHERE id = ?`, [quest.id]);
+        db.run(`UPDATE quests SET state = 'offered', result_json = ? WHERE id = ?`, [
+          JSON.stringify({ offeredAt: nowMs, source: 'js' }),
+          quest.id,
+        ]);
       }
       if (ev.type === 'interrupt') recordInterruptFired(db, now);
       return quest ?? null;
@@ -176,9 +185,7 @@ export function evaluateSealedEvents(
       title: result?.title ?? null,
     });
   }
-  if (fired.length > 0) {
-    for (const listener of listeners) listener(fired);
-  }
+  announceSealedEvents(fired);
   return fired;
 }
 

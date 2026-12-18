@@ -1,16 +1,13 @@
-/**
- * Platform adapters for the Phase 6 permission scenes.
- *
- * Notifications are backed by expo-notifications. Usage access, battery
- * optimisation and Health Connect are special Android access paths whose
- * reliable check/grant APIs land with the native bridge in Phase 8; until
- * then they route the user to the right system screen but never claim access
- * they cannot verify.
- */
-import * as IntentLauncher from 'expo-intent-launcher';
+/** Real platform adapters for awakening and settings permission unlocks. */
 import { Linking } from 'react-native';
 
 import type { PermissionAdapter } from './permissions';
+import { getWatchBridge } from './nativeWatch';
+import {
+  healthPermissionStatus,
+  openHealthSettings,
+  requestHealthPermissions,
+} from './healthConnect';
 
 type NotificationStatus = { status?: string; granted?: boolean };
 const mapNotificationStatus = (
@@ -56,29 +53,71 @@ export const notificationAdapter: PermissionAdapter = {
 
 export const usageAccessAdapter: PermissionAdapter = {
   async getStatus() {
-    // Requires the Kotlin QUERY_USAGE_STATS path planned for Phase 8.
-    return 'unavailable';
+    const bridge = getWatchBridge();
+    if (bridge.getModuleVersion() <= 0) return 'unavailable';
+    try {
+      return (await bridge.hasUsageAccess()) ? 'granted' : 'denied';
+    } catch {
+      return 'unavailable';
+    }
+  },
+  async request() {
+    try {
+      getWatchBridge().openUsageAccessSettings();
+      // Special access is granted in Settings; resume recheck observes it.
+      return 'denied';
+    } catch {
+      return 'unavailable';
+    }
   },
   async openSettings() {
-    await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.USAGE_ACCESS_SETTINGS);
+    getWatchBridge().openUsageAccessSettings();
   },
 };
 
 export const batteryAdapter: PermissionAdapter = {
   async getStatus() {
-    // Requires PackageManager.isIgnoringBatteryOptimizations() in Phase 8.
-    return 'unavailable';
+    const bridge = getWatchBridge();
+    if (bridge.getModuleVersion() <= 0) return 'unavailable';
+    try {
+      return (await bridge.isIgnoringBatteryOptimizations()) ? 'granted' : 'denied';
+    } catch {
+      return 'unavailable';
+    }
+  },
+  async request() {
+    try {
+      getWatchBridge().openBatteryOptimizationSettings();
+      return 'denied';
+    } catch {
+      return 'unavailable';
+    }
   },
   async openSettings() {
-    await IntentLauncher.startActivityAsync(
-      IntentLauncher.ActivityAction.IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
-    );
+    getWatchBridge().openBatteryOptimizationSettings();
   },
 };
 
 export const healthAdapter: PermissionAdapter = {
   async getStatus() {
-    // Health Connect permission checks arrive with the Phase 8 bridge.
-    return 'unavailable';
+    try {
+      return await healthPermissionStatus();
+    } catch {
+      return 'unavailable';
+    }
+  },
+  async request() {
+    try {
+      return await requestHealthPermissions();
+    } catch {
+      return 'unavailable';
+    }
+  },
+  async openSettings() {
+    try {
+      openHealthSettings();
+    } catch {
+      // An unavailable provider has no settings screen to open.
+    }
   },
 };

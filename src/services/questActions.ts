@@ -35,6 +35,47 @@ export function startQuest(
   return { ok: true };
 }
 
+export interface TerminalResult {
+  ok: boolean;
+  reason?: 'not_open' | 'not_found';
+}
+
+/** offered → declined. Used by interrupt decline and native action replay. */
+export function declineQuest(
+  db: SqlDatabase,
+  questId: string,
+  now: number = Date.now(),
+): TerminalResult {
+  const repo = new QuestsRepo(db);
+  const row = repo.get(questId);
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.state !== 'offered') return { ok: false, reason: 'not_open' };
+  repo.setState(questId, transitionQuest(row.state, 'decline'), {
+    endedAt: now,
+    resultJson: mergeResult(row.result_json, { outcome: 'declined', endedAt: now }),
+  });
+  return { ok: true };
+}
+
+/** offered|accepted|in_progress → expired, through the same state machine. */
+export function expireQuest(
+  db: SqlDatabase,
+  questId: string,
+  now: number = Date.now(),
+): TerminalResult {
+  const repo = new QuestsRepo(db);
+  const row = repo.get(questId);
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.state !== 'offered' && row.state !== 'accepted' && row.state !== 'in_progress') {
+    return { ok: false, reason: 'not_open' };
+  }
+  repo.setState(questId, transitionQuest(row.state, 'expire'), {
+    endedAt: now,
+    resultJson: mergeResult(row.result_json, { outcome: 'expired', endedAt: now }),
+  });
+  return { ok: true };
+}
+
 export interface CompletionResult {
   ok: boolean;
   reason?: 'not_in_progress' | 'not_found';
@@ -111,6 +152,21 @@ function finishDeadlineMs(timerJson: string | null, startedAt: number | null): n
   // Same rule as the engine: the wall-clock deadline belongs to the day the
   // quest was started. A quest started after that time is already late.
   return questDeadline({ timer, startedAt, clockDate: new Date(startedAt) });
+}
+
+function mergeResult(raw: string | null, patch: Record<string, unknown>): string {
+  let current: Record<string, unknown> = {};
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        current = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Replace malformed display metadata, never the quest state itself.
+    }
+  }
+  return JSON.stringify({ ...current, ...patch });
 }
 
 function safeLines(raw: string | null): ReplyLines {

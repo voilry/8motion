@@ -10,8 +10,8 @@
  * machines need to stay consistent: level, xp, streak, wallet-ish counters,
  * weekly penalty accumulators.
  */
-import type { Mode as ModeT } from './types';
-import { applyXp, nextStreak, questReward } from './economy/progression';
+import type { Mode as ModeT, Stakes } from './types';
+import { applyXp, nextStreak, questReward, questStake } from './economy/progression';
 import { keysForCompletion, rollCompletion, type RollKind } from './economy/roll';
 import { applyMissedDays, type PenaltyResult } from './economy/penalties';
 import { reconcileMissedDays } from './day/machine';
@@ -71,6 +71,10 @@ export interface CloseDayQuest {
   difficulty: number;
   rewardMultiplier: number;
   isBossFloor: boolean;
+  /** Applied only for failed outcomes; completed/partial quests never pay stakes. */
+  stakes?: Stakes;
+  /** Base multiplier for stake previews (xp boosts do not inflate penalties). */
+  stakeRewardMultiplier?: number;
 }
 
 export interface CloseDayResult {
@@ -81,6 +85,9 @@ export interface CloseDayResult {
     goldEarned: number;
     keysEarned: number;
     levelsGained: number;
+    xpLost: number;
+    goldLost: number;
+    streakLost: number;
     rolls: Array<{ questId: string; kind: RollKind }>;
   };
 }
@@ -115,6 +122,10 @@ export function createEngine(deps: EngineDeps = {}): Engine {
   const closeDay: Engine['closeDay'] = (state, day, quests) => {
     const ledger: LedgerEntry[] = [];
     const rolls: Array<{ questId: string; kind: RollKind }> = [];
+    const failedStakes: Array<{
+      questId: string;
+      preview: ReturnType<typeof questStake>;
+    }> = [];
     let xpEarned = 0;
     let goldEarned = 0;
     let keysEarned = 0;
@@ -124,6 +135,14 @@ export function createEngine(deps: EngineDeps = {}): Engine {
     for (const q of quests) {
       if (q.outcome === 'failed') {
         events.emit('quest_failed', { questId: q.questId, kind: q.kind });
+        if (q.stakes) {
+          const preview = questStake({
+            difficulty: q.difficulty,
+            rewardMultiplier: q.stakeRewardMultiplier ?? q.rewardMultiplier,
+            stakes: q.stakes,
+          });
+          if (preview.amount > 0) failedStakes.push({ questId: q.questId, preview });
+        }
         continue;
       }
 
@@ -178,7 +197,44 @@ export function createEngine(deps: EngineDeps = {}): Engine {
       }
     }
 
-    const streak = nextStreak(state.streak, 'closed');
+    // Stakes are settled after gross rewards so the day's earnings can cover
+    // its losses. Xp/gold losses never exceed the available balance; previews
+    // remain nominal and the close reports the actual applied amount.
+    let bankedXp = state.totalBankedXp + xpEarned;
+    let goldBalance = state.gold + goldEarned;
+    let xpLost = 0;
+    let goldLost = 0;
+    let streakStake = 0;
+    for (const { questId, preview } of failedStakes) {
+      if (preview.kind === 'streak') {
+        streakStake += preview.amount;
+        continue;
+      }
+      if (preview.kind !== 'xp' && preview.kind !== 'gold') continue;
+      const available = preview.kind === 'xp' ? bankedXp : goldBalance;
+      const applied = Math.min(preview.amount, Math.max(0, available));
+      if (applied <= 0) continue;
+      if (preview.kind === 'xp') {
+        bankedXp -= applied;
+        xpLost += applied;
+      } else {
+        goldBalance -= applied;
+        goldLost += applied;
+      }
+      ledger.push({
+        id: idGen(),
+        at,
+        currency: preview.kind,
+        amount: -applied,
+        reason: 'quest_stake',
+        refType: 'quest',
+        refId: questId,
+      });
+    }
+
+    const closedStreak = nextStreak(state.streak, 'closed');
+    const streakLost = Math.min(closedStreak, streakStake);
+    const streak = closedStreak - streakLost;
     const leveled = applyXp(
       { level: state.level, xpIntoLevel: state.xpIntoLevel },
       xpEarned,
@@ -203,8 +259,8 @@ export function createEngine(deps: EngineDeps = {}): Engine {
         ...state,
         level: leveled.level,
         xpIntoLevel: leveled.xpIntoLevel,
-        totalBankedXp: state.totalBankedXp + xpEarned,
-        gold: state.gold + goldEarned,
+        totalBankedXp: bankedXp,
+        gold: goldBalance,
         keys: state.keys + keysEarned,
         streak,
         bestStreak: Math.max(state.bestStreak, streak),
@@ -212,7 +268,16 @@ export function createEngine(deps: EngineDeps = {}): Engine {
         lastOpenedDate: day,
       },
       ledger,
-      summary: { xpEarned, goldEarned, keysEarned, levelsGained: leveled.levelsGained, rolls },
+      summary: {
+        xpEarned,
+        goldEarned,
+        keysEarned,
+        levelsGained: leveled.levelsGained,
+        xpLost,
+        goldLost,
+        streakLost,
+        rolls,
+      },
     };
   };
 

@@ -37,7 +37,7 @@ export {
 export { parsePlan, planJsonSchema } from './plan/schema';
 export { validatePlan } from './plan/validate';
 export type { ValidationIssue, ValidationResult, ValidatorContext } from './plan/validate';
-export { compilePlan, CompileError } from './plan/compile';
+export { compilePlan, CompileError, extractWatchRules } from './plan/compile';
 export type { CompiledPlan, CompiledQuest, CompiledDungeon, CompiledSealedEvent, WatchRule } from './plan/compile';
 export { generateFallbackPlan } from './plan/fallback';
 export { evaluateCondition, timeInWindow } from './conditions';

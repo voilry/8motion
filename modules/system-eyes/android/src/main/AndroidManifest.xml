@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    Components live in the app manifest via plugins/withSystemEyes.js so the
+    system (and Play review) sees them unambiguously. This library manifest
+    stays empty on purpose.
+  -->
+</manifest>
