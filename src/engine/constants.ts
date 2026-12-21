@@ -178,7 +178,8 @@ export const DEFAULTS = {
   completeDayTime: '21:30',
   morningRevealTime: '07:00',
   quietHours: { start: '22:00', end: '07:00' },
-  autoRun: true,
+  /** Off by default (agent.md 15.3); enabling it is an explicit choice. */
+  autoRun: false,
   mode: 'standard' as const,
   persona: 'default' as const,
   haptics: true,

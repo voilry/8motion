@@ -48,6 +48,8 @@ import {
   notificationAdapter,
   usageAccessAdapter,
 } from '@/services/permissionAdapters';
+import { reconcileNotifications, setupNotificationChannels } from '@/services/notifications';
+import { syncAutoRunWorker } from '@/services/autoRunTask';
 import { BackButton, SceneScaffold, coreSizeFor } from './scaffold';
 
 export interface SceneProps {
@@ -855,6 +857,10 @@ export function FinalScene({ db, back }: SceneProps) {
       const result = await finalizeAwakening(db, { now: new Date() });
       if (result.status === 'completed' || result.status === 'fallback') {
         hydrateFromDatabase(db);
+        void setupNotificationChannels()
+          .then(() => reconcileNotifications(db))
+          .catch(() => undefined);
+        void syncAutoRunWorker(db).catch(() => undefined);
         router.replace({
           pathname: '/plan-reveal',
           params: result.revealDate ? { date: result.revealDate } : {},

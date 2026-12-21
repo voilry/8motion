@@ -62,6 +62,7 @@ export function generateFallbackPlan(previous: Plan | null, opts: FallbackOption
       sealed: [],
       rules: [],
       wakeTriggers: [],
+      nudges: [],
       questions: [],
       quests: dayCopies.flatMap((copy) => copy.quests),
       dungeons: dayCopies.flatMap((copy) => copy.dungeons),

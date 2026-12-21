@@ -30,10 +30,10 @@ object InterruptActions {
     mgr.cancel(WatcherService.INTERRUPT_NOTIFICATION_ID)
   }
 
-  /** eightmotion://interrupt?questId=... resolves to app/interrupt.tsx. */
+  /** 8motion://interrupt?questId=... resolves to app/interrupt.tsx. */
   fun routeIntent(context: Context, questId: String?): Intent? {
     val uri = Uri.Builder()
-      .scheme("eightmotion")
+      .scheme("8motion")
       .authority("interrupt")
       .apply { if (questId != null) appendQueryParameter("questId", questId) }
       .build()

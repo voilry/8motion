@@ -14,7 +14,7 @@ Android-only Expo module for usage-category aggregation, the once-a-minute scrol
 - `compilePlan` exports stable, plan-derived watch-rule IDs. Only a standalone `scroll_minutes_gte` leaf is `nativeEligible`; compound conditions fail closed rather than firing on one clause.
 - Each rule is evaluated once a minute against its own trailing usage window and its authored wall-clock window. Fired rule IDs are remembered per app day.
 - The native budget mirror carries cap, extra budget, cooldown, quiet hours, override state, and the configurable app-day boundary. Accept starts a 45-minute cooldown; decline starts 90 minutes.
-- Delivery order is opt-in overlay → permitted full-screen intent → heads-up notification. Notification taps and accepted actions deep-link to `eightmotion://interrupt?questId=…`.
+- Delivery order is opt-in overlay → permitted full-screen intent → heads-up notification. Notification taps and accepted actions deep-link to `8motion://interrupt?questId=…`.
 
 ## Crash-safe events
 

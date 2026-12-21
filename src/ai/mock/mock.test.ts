@@ -47,6 +47,16 @@ describe('mock planner property test', () => {
     }
   });
 
+  it('authored nudges are optional and left empty by the deterministic planner', () => {
+    const plan = generateMockPlan({
+      forDates: ['2027-02-01'],
+      mode: 'standard',
+      persona: 'default',
+      seed: 'nudge-check',
+    });
+    expect(plan.nudges).toEqual([]);
+  });
+
   it('creates day-scoped content for a two-day plan', () => {
     for (const mode of MODES_LIST) {
       const plan = generateMockPlan({

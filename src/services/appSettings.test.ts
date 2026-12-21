@@ -26,7 +26,7 @@ describe('schedule settings', () => {
       morningRevealTime: '06:15',
       dayBoundaryHour: 6,
       quietHours: { start: '23:00', end: '05:30' },
-      autoRun: false,
+      autoRun: true,
     };
     expect(writeSchedule(db, next)).toEqual(next);
     expect(new ProgressRepo(db).get().planLengthDays).toBe(2);

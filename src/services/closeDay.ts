@@ -52,7 +52,13 @@ export interface CloseDayResult {
 export function closeDayFor(
   db: SqlDatabase,
   date: string,
-  opts: { debrief?: DebriefInput; now?: number; rng?: () => number } = {},
+  opts: {
+    debrief?: DebriefInput;
+    now?: number;
+    rng?: () => number;
+    /** Background auto-run closes the day without the ceremony (15.3). */
+    autoClosed?: boolean;
+  } = {},
 ): CloseDayResult {
   const now = opts.now ?? Date.now();
   const days = new DaysRepo(db);
@@ -142,7 +148,7 @@ export function closeDayFor(
 
   closeDayTransaction(db, {
     localDate: date,
-    state: 'closed',
+    state: opts.autoClosed ? 'auto_closed' : 'closed',
     closedAt: now,
     debriefJson,
     tallyJson: JSON.stringify(tally),

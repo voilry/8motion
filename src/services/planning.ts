@@ -7,23 +7,16 @@
 import type { SqlDatabase } from '../data/db/driver';
 import { PlansRepo } from '../data/repositories/plans';
 import { runNightlyPlan } from '../ai/nightly';
-import { addLocalDays, compareLocalDate } from '../engine/clock';
 import { configuredProvider } from './provider';
 import { createExpoMemoryFs } from './memoryFs';
 import { nativeIntelligence } from '../intelligence/runtime';
+
+export { planDateAfterClose } from './planDates';
 
 export interface EnsurePlanResult {
   status: 'already_planned' | 'submitted' | 'fallback' | 'failed' | 'already_running';
   planId: string | null;
   error?: string;
-}
-
-/**
- * Closing today plans tomorrow. Closing a stale day after a gap must plan the
- * current day instead — the stale day's following date has already passed.
- */
-export function planDateAfterClose(closedDate: string, today: string): string {
-  return compareLocalDate(closedDate, today) < 0 ? today : addLocalDays(closedDate, 1);
 }
 
 export async function ensureTodayPlan(

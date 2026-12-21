@@ -262,6 +262,18 @@ export interface WakeTrigger {
   condition: Condition;
 }
 
+/**
+ * Plan-authored nudge (agent.md 15.2): a single sentence delivered at a local
+ * time, bounded by the daily nudge budget and quiet hours at runtime.
+ */
+export interface PlanNudge {
+  key: string;
+  /** Date within Plan.forDates; omitted means the first plan day. */
+  day?: LocalDate;
+  at: LocalTime;
+  text: string;
+}
+
 /** Code-checkable evidence for an insight claim (agent.md T7.8). */
 export type InsightEvidence =
   | { kind: 'completions_before'; time: LocalTime; minCount: number }
@@ -308,6 +320,8 @@ export interface Plan {
   marketStock?: MarketItemPlan[];
   worldChanges?: WorldChangeProposal[];
   wakeTriggers?: WakeTrigger[];
+  /** Optional plan-authored nudges; code enforces budget, quiet hours and timing. */
+  nudges?: PlanNudge[];
   /** Day-level predicted completion, 0..1, scored later against reality. */
   predictedCompletion: number;
   memoryNotes: string[];

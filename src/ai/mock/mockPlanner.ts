@@ -239,6 +239,7 @@ export function generateMockPlan(options: MockPlanOptions): Plan {
     gateTheme: 'The Quiet Archive',
     marketStock: [],
     wakeTriggers: [],
+    nudges: [],
     predictedCompletion: MODES.targetCompletion[mode],
     memoryNotes: [`Plan for ${forDates[0]} built from the mock planner.`],
   };

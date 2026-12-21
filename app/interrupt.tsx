@@ -30,6 +30,8 @@ import {
   interruptExpiryMs,
 } from '@/services/interruptFlow';
 import { syncSystemEyes } from '@/services/nativeWatch';
+import { reconcileNotifications } from '@/services/notifications';
+import { logger } from '@/services/logger';
 
 export default function InterruptScreen() {
   const { questId } = useLocalSearchParams<{ questId?: string }>();
@@ -54,21 +56,25 @@ export default function InterruptScreen() {
     }, [reload]),
   );
 
+  const close = useCallback(() => router.replace('/(tabs)/today'), [router]);
+  const sync = useCallback(() => {
+    void syncSystemEyes(db).catch(() => undefined);
+    void reconcileNotifications(db).catch((error) => {
+      logger.warn('interrupt', 'notification reconciliation failed', { error: String(error) });
+    });
+  }, [db]);
+
   useEffect(() => {
     if (!detail || detail.state !== 'offered') return;
     const deadline = interruptExpiryMs(detail.row);
     if (deadline == null || now < deadline) return;
     const timer = setTimeout(() => {
       expireInterrupt(db, detail.id, now);
+      sync();
       reload();
     }, 0);
     return () => clearTimeout(timer);
-  }, [db, detail, now, reload]);
-
-  const close = useCallback(() => router.replace('/(tabs)/today'), [router]);
-  const sync = useCallback(() => {
-    void syncSystemEyes(db).catch(() => undefined);
-  }, [db]);
+  }, [db, detail, now, reload, sync]);
 
   const accept = () => {
     if (!detail) return;

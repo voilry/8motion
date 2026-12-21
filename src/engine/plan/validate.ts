@@ -9,7 +9,7 @@
  * Anti-repetition accepts precomputed embedding maxima from the async Phase 9
  * adapter and retains lexical cosine as the synchronous/failure fallback.
  */
-import { MODES, PLAN_BOUNDS } from '../constants';
+import { BUDGETS, MODES, PLAN_BOUNDS } from '../constants';
 import type { Mode, PlannedQuest, Plan, Persona } from '../types';
 import { cosineSimilarity, normalizeForSimilarity } from '../text/similarity';
 import { parsePlan } from './schema';
@@ -66,8 +66,8 @@ export function planQuestEntries(plan: Plan): { quest: PlannedQuest; path: strin
   ];
 }
 
-function copyScanTargets(plan: Plan): Array<{ path: string; text: string }> {
-  const out: Array<{ path: string; text: string }> = [];
+function copyScanTargets(plan: Plan): { path: string; text: string }[] {
+  const out: { path: string; text: string }[] = [];
   const push = (path: string, text: string | undefined) => text && out.push({ path, text });
   const scanQuest = (q: PlannedQuest, path: string) => {
     push(`${path}.title`, q.title);
@@ -95,6 +95,7 @@ function copyScanTargets(plan: Plan): Array<{ path: string; text: string }> {
     push(`questions[${i}].prompt`, q.prompt);
     q.options?.forEach((o, j) => push(`questions[${i}].options[${j}]`, o));
   });
+  (plan.nudges ?? []).forEach((n, i) => push(`nudges[${i}].text`, n.text));
   return out;
 }
 
@@ -235,6 +236,25 @@ export function validatePlan(input: unknown, ctx: ValidatorContext = {}): Valida
     issues.push(
       issue('TOO_MANY_WAKE_TRIGGERS', 'wakeTriggers', 'At most 2 mid-day wake triggers per day.'),
     );
+  }
+  if (plan.nudges && plan.nudges.length > 0) {
+    const primaryDay = plan.forDates[0];
+    const perDay = new Map<string, number>();
+    for (const nudge of plan.nudges) {
+      const day = nudge.day ?? primaryDay;
+      perDay.set(day, (perDay.get(day) ?? 0) + 1);
+    }
+    for (const [day, count] of perDay) {
+      if (count > BUDGETS.nudgesPerDay) {
+        issues.push(
+          issue(
+            'TOO_MANY_NUDGES',
+            'nudges',
+            `At most ${BUDGETS.nudgesPerDay} nudges per day (${day} has ${count}).`,
+          ),
+        );
+      }
+    }
   }
   if (quests.length === 0 && !['rest', 'recovery'].includes(plan.dayType)) {
     issues.push(issue('EMPTY_PLAN', 'quests', 'A non-rest day with zero quests is not a plan.'));

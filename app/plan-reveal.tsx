@@ -19,8 +19,9 @@ import { Core } from '@/ui/core/Core';
 import type { Rank } from '@/ui/core/forms';
 import { getDatabase } from '@/data/db/singleton';
 import { PlansRepo } from '@/data/repositories/plans';
-import { SettingsRepo } from '@/data/repositories/settings';
 import { parsePlan } from '@/engine/plan/schema';
+import { clearPendingReveal } from '@/services/planReveal';
+import { reconcileNotifications } from '@/services/notifications';
 import { addLocalDays, appDayOf } from '@/engine/clock';
 import { hydrateFromDatabase } from '@/state/hydrate';
 import { useProgressStore } from '@/state/progressStore';
@@ -69,8 +70,13 @@ export default function PlanRevealScreen() {
         : 'Ahead';
 
   const enter = () => {
-    new SettingsRepo(db).delete('reveal_pending_date');
+    clearPendingReveal(db);
     hydrateFromDatabase(db);
+    // Clearing the pending reveal also cancels any plan-ready reminder
+    // scheduled before the user saw the plan early.
+    void reconcileNotifications(db).catch((error) => {
+      logger.warn('plan-reveal', 'notification reconciliation failed', { error: String(error) });
+    });
     router.replace('/(tabs)');
   };
 

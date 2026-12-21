@@ -3,19 +3,40 @@
  * All persist through writeSchedule, which validates and keeps the
  * progress row's plan length in sync.
  */
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import * as Device from 'expo-device';
 
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { getDatabase } from '@/data/db/singleton';
 import { readSchedule, writeSchedule, type ScheduleSettings } from '@/services/appSettings';
+import { reconcileNotifications } from '@/services/notifications';
+import { syncAutoRunWorker } from '@/services/autoRunTask';
+import { getWatchBridge } from '@/services/nativeWatch';
 import { Button } from '@/ui/Button';
 import { Input } from '@/ui/Input';
 import { Notice } from '@/ui/Notice';
 import { Text } from '@/ui/Text';
 import { Segmented } from '@/ui/Switch';
-import { Group, Note, SettingsScreen, ToggleRow } from '@/features/settings/SettingsKit';
+import { Group, Note, Row, SettingsScreen, ToggleRow } from '@/features/settings/SettingsKit';
+
+function manufacturerHint(): string {
+  const maker = `${Device.manufacturer ?? ''} ${Device.brand ?? ''}`.toLowerCase();
+  if (/xiaomi|redmi|poco/.test(maker)) {
+    return 'On Xiaomi, allow autostart and choose no restrictions for battery.';
+  }
+  if (/samsung/.test(maker)) {
+    return 'On Samsung, keep the app out of sleeping apps and turn off battery optimization.';
+  }
+  if (/huawei|honor/.test(maker)) {
+    return 'On Huawei and Honor, allow manual launch and ignore battery optimization.';
+  }
+  if (/oneplus|oppo|vivo|realme/.test(maker)) {
+    return 'On OnePlus, Oppo, Vivo and Realme, allow background activity and autostart.';
+  }
+  return 'Allow the app to run in the background so auto-run can close the day on time.';
+}
 
 export default function ScheduleScreen() {
   const db = React.useMemo(() => getDatabase(), []);
@@ -23,6 +44,29 @@ export default function ScheduleScreen() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [batteryExempt, setBatteryExempt] = useState<boolean | null>(null);
+
+  const refreshBattery = useCallback(async () => {
+    const bridge = getWatchBridge();
+    if (bridge.getModuleVersion() <= 0) {
+      await Promise.resolve();
+      setBatteryExempt(null);
+      return;
+    }
+    try {
+      setBatteryExempt(await bridge.isIgnoringBatteryOptimizations());
+    } catch {
+      setBatteryExempt(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(refreshBattery);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshBattery();
+    });
+    return () => subscription.remove();
+  }, [refreshBattery]);
 
   const patch = (part: Partial<ScheduleSettings>) => {
     setSchedule((current) => ({ ...current, ...part }));
@@ -36,6 +80,8 @@ export default function ScheduleScreen() {
       const saved = writeSchedule(db, schedule);
       setSchedule(saved);
       setNotice('Saved.');
+      void syncAutoRunWorker(db).catch(() => undefined);
+      void reconcileNotifications(db).catch(() => undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the schedule.');
     } finally {
@@ -145,6 +191,24 @@ export default function ScheduleScreen() {
           value={schedule.autoRun}
           onValueChange={(value) => patch({ autoRun: value })}
         />
+        {schedule.autoRun ? (
+          <>
+            <Row
+              label="Battery exemption"
+              value={
+                batteryExempt === null ? 'Not checked' : batteryExempt ? 'Exempt' : 'Not exempt'
+              }
+              onPress={() => {
+                try {
+                  getWatchBridge().openBatteryOptimizationSettings();
+                } catch {
+                  // Some OEMs do not implement the requested screen.
+                }
+              }}
+            />
+            <Note>{manufacturerHint()}</Note>
+          </>
+        ) : null}
       </Group>
 
       {error ? (

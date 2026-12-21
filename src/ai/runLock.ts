@@ -17,17 +17,42 @@ export interface RunLock {
   reclaimed: number;
 }
 
+/** Reclaim running rows older than `staleMs`; returns how many were reclaimed. */
+export function reclaimStaleRuns(
+  db: SqlDatabase,
+  kind: AiRunKind,
+  now: number = Date.now(),
+  staleMs: number = RUN_LOCK_STALE_MS,
+): number {
+  return db.run(
+    `UPDATE ai_runs SET status = 'failed', error = 'reclaimed: stale running row', finished_at = ?
+     WHERE kind = ? AND status = 'running' AND started_at < ?`,
+    [now, kind, now - staleMs],
+  ).changes;
+}
+
+/**
+ * Check whether a kind is locked without acquiring it. Used by the background
+ * auto-run worker, which closes the day before handing off to the nightly run
+ * that takes the lock itself.
+ */
+export function isRunLocked(
+  db: SqlDatabase,
+  kind: AiRunKind,
+  now: number = Date.now(),
+  staleMs: number = RUN_LOCK_STALE_MS,
+): boolean {
+  reclaimStaleRuns(db, kind, now, staleMs);
+  return new AiRunsRepo(db).hasRunning(kind);
+}
+
 export function acquireRunLock(
   db: SqlDatabase,
   kind: AiRunKind,
   now: number = Date.now(),
   staleMs: number = RUN_LOCK_STALE_MS,
 ): RunLock {
-  const reclaimed = db.run(
-    `UPDATE ai_runs SET status = 'failed', error = 'reclaimed: stale running row', finished_at = ?
-     WHERE kind = ? AND status = 'running' AND started_at < ?`,
-    [now, kind, now - staleMs],
-  ).changes;
+  const reclaimed = reclaimStaleRuns(db, kind, now, staleMs);
 
   const runs = new AiRunsRepo(db);
   if (runs.hasRunning(kind)) {

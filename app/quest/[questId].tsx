@@ -30,6 +30,8 @@ import { useNow } from '@/ui/useNow';
 import { getDatabase } from '@/data/db/singleton';
 import { loadQuestDetail, remainingMs, timerFraction, type BoardQuest } from '@/services/gamePlan';
 import { startQuest, completeQuest, sweepExpiredQuests } from '@/services/questActions';
+import { reconcileNotifications } from '@/services/notifications';
+import { logger } from '@/services/logger';
 import { questReward, questStake } from '@/engine/economy/progression';
 import { useProgressStore } from '@/state/progressStore';
 import { verifyQuestHealth } from '@/services/healthConnect';
@@ -81,6 +83,12 @@ export default function QuestScreen() {
     setLoaded(true);
   }, [db, questId]);
 
+  const syncTimerNotifications = useCallback(() => {
+    void reconcileNotifications(db).catch((error) => {
+      logger.warn('quest', 'notification reconciliation failed', { error: String(error) });
+    });
+  }, [db]);
+
   useFocusEffect(
     useCallback(() => {
       reload();
@@ -93,9 +101,10 @@ export default function QuestScreen() {
     const t = setInterval(() => {
       const expired = sweepExpiredQuests(db);
       if (expired.includes(questId)) reload();
+      if (expired.length > 0) syncTimerNotifications();
     }, 1000);
     return () => clearInterval(t);
-  }, [db, questId, reload]);
+  }, [db, questId, reload, syncTimerNotifications]);
 
   const state = detail?.state ?? null;
   const running = state === 'in_progress';
@@ -126,6 +135,7 @@ export default function QuestScreen() {
     if (result.ok) {
       haptics.accept();
       reload();
+      syncTimerNotifications();
     }
   };
 
@@ -165,6 +175,7 @@ export default function QuestScreen() {
         }
         setJustFinished(result.line);
         reload();
+        syncTimerNotifications();
       }
     } finally {
       setCheckingHealth(false);

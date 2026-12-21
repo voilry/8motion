@@ -54,6 +54,23 @@ describe('plan schema', () => {
     expect(parsePlan(bad).success).toBe(false);
   });
 
+  it('accepts authored nudges and checks their day belongs to the plan', () => {
+    const ok = broken();
+    ok.nudges = [
+      { key: 'n1', at: '09:30', text: 'Start with one sentence.' },
+      { key: 'n2', day: '2026-03-16', at: '14:00', text: 'Stand up and reset.' },
+    ];
+    expect(parsePlan(ok).success).toBe(true);
+
+    const badDay = broken();
+    badDay.nudges = [{ key: 'n1', day: '2026-03-17', at: '09:30', text: 'Wrong day.' }];
+    expect(parsePlan(badDay).success).toBe(false);
+
+    const badTime = broken();
+    badTime.nudges = [{ key: 'n1', at: '25:00', text: 'Bad time.' }];
+    expect(parsePlan(badTime).success).toBe(false);
+  });
+
   it('generates JSON Schema with the key structure', () => {
     const js = planJsonSchema() as {
       type?: string;
@@ -65,6 +82,7 @@ describe('plan schema', () => {
     expect(js.properties).toHaveProperty('dungeons');
     expect(js.properties).toHaveProperty('quests');
     expect(js.properties).toHaveProperty('sealed');
+    expect(js.properties).toHaveProperty('nudges');
     expect(js.required).toContain('generatedAt');
   });
 

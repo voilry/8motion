@@ -7,6 +7,8 @@ import { useCallback, useState } from 'react';
 
 import { getDatabase } from '@/data/db/singleton';
 import { ensureTodayPlan } from '@/services/planning';
+import { reconcileNotifications } from '@/services/notifications';
+import { logger } from '@/services/logger';
 import { hydrateFromDatabase } from '@/state/hydrate';
 import { appDayOf } from '@/engine/clock';
 
@@ -19,12 +21,17 @@ export function usePlanToday(onPlanned?: () => void) {
     try {
       const now = new Date();
       const today = appDayOf(now);
-      const result = await ensureTodayPlan(getDatabase(), today, now);
+      const db = getDatabase();
+      const result = await ensureTodayPlan(db, today, now);
       if (result.status === 'failed' || !result.planId) {
         setNotice('Planning failed. Try again in a moment.');
         return false;
       }
-      hydrateFromDatabase(getDatabase(), now);
+      hydrateFromDatabase(db, now);
+      // Plan activation: schedule today's/tomorrow's plan-ready notification.
+      await reconcileNotifications(db, { now }).catch((error) => {
+        logger.warn('planning', 'notification reconciliation failed', { error: String(error) });
+      });
       if (result.status === 'fallback') {
         setNotice('The System planned with what it had.');
       }

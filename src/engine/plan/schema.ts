@@ -287,6 +287,13 @@ export const wakeTriggerSchema = z.object({
   condition: conditionSchema,
 });
 
+export const nudgeSchema = z.object({
+  key: keyString,
+  day: localDateSchema.optional(),
+  at: localTimeSchema,
+  text: shortString(160),
+});
+
 export const marketItemSchema = z.object({
   id: keyString,
   name: shortString(60),
@@ -359,6 +366,7 @@ export const planSchema = z
     marketStock: z.array(marketItemSchema).max(12).optional(),
     worldChanges: z.array(worldChangeSchema).max(4).optional(),
     wakeTriggers: z.array(wakeTriggerSchema).max(4).optional(),
+    nudges: z.array(nudgeSchema).max(16).optional(),
     predictedCompletion: z.number().min(0).max(1),
     memoryNotes: z.array(shortString(280)).max(2),
   })
@@ -376,6 +384,7 @@ export const planSchema = z
     plan.quests.forEach((q, i) => checkDay(q.day, ['quests', i, 'day']));
     plan.sealed.forEach((ev, i) => checkDay(ev.day, ['sealed', i, 'day']));
     plan.questions.forEach((q, i) => checkDay(q.day, ['questions', i, 'day']));
+    (plan.nudges ?? []).forEach((n, i) => checkDay(n.day, ['nudges', i, 'day']));
   });
 
 /** JSON Schema for the AI's structured-output contract (one source of truth). */

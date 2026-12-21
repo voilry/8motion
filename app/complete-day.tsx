@@ -40,10 +40,10 @@ import { shouldCelebrateRoll } from '@/engine/world/taper';
 import { rngFromString } from '@/engine/rng';
 import { generatePlan, planDateAfterClose } from '@/services/planning';
 import { scheduledPlanDates } from '@/services/appSettings';
+import { settlePlanReveal } from '@/services/planReveal';
+import { reconcileNotifications } from '@/services/notifications';
 import { DaysRepo } from '@/data/repositories/days';
-import { SettingsRepo } from '@/data/repositories/settings';
 import { hydrateFromDatabase } from '@/state/hydrate';
-import { setting } from '@/state/settingsStore';
 import { useDayStore } from '@/state/dayStore';
 import { appDayOf } from '@/engine/clock';
 import { logger } from '@/services/logger';
@@ -115,6 +115,9 @@ export default function CompleteDayScreen() {
           closed = closeDayFor(getDatabase(), date);
           closeAttempt.current = { date, result: closed };
           hydrateFromDatabase(getDatabase());
+          void reconcileNotifications(getDatabase()).catch((err) => {
+            logger.warn('closeDay', 'notification reconciliation failed', { error: String(err) });
+          });
         }
         if (!cancelled) setResult(closed);
       } catch (err) {
@@ -183,26 +186,29 @@ export default function CompleteDayScreen() {
       );
     }
     setStage(4);
-    let status: 'ok' | 'failed' = 'ok';
+    let planningStatus = 'failed';
+    let planningId: string | null = null;
     try {
       const planned = await generatePlan(db, scheduledPlanDates(db, revealDate));
-      if (planned.status === 'failed') status = 'failed';
+      planningStatus = planned.status;
+      planningId = planned.planId;
     } catch (err) {
       logger.warn('closeDay', 'post-close planning failed', { error: String(err) });
-      status = 'failed';
     }
 
-    const settings = new SettingsRepo(db);
-    const revealMode = setting<'morning' | 'immediate'>('reveal_mode', 'morning');
-    const revealNow = status !== 'failed' && (revealMode === 'immediate' || revealDate <= today);
-    if (revealNow) {
-      settings.delete('reveal_pending_date');
-    } else if (status !== 'failed') {
-      settings.set('reveal_pending_date', revealDate);
-    }
+    const settlement = settlePlanReveal(
+      db,
+      revealDate,
+      today,
+      planningStatus,
+      planningId,
+    );
     hydrateFromDatabase(db);
+    void reconcileNotifications(db).catch((err) => {
+      logger.warn('closeDay', 'notification reconciliation failed', { error: String(err) });
+    });
 
-    if (revealNow) {
+    if (settlement.revealNow) {
       router.replace({ pathname: '/plan-reveal', params: { date: revealDate } });
     } else {
       router.replace('/(tabs)');

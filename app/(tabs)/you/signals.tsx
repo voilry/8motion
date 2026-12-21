@@ -22,7 +22,18 @@ import {
   openHealthSettings,
   requestHealthPermissions,
 } from '@/services/healthConnect';
-import type { PermissionState } from '@/services/permissions';
+import {
+  openPermissionSettings,
+  readPermissions,
+  type PermissionState,
+} from '@/services/permissions';
+import { notificationAdapter } from '@/services/permissionAdapters';
+import {
+  reconcileNotifications,
+  recheckNotificationPermission,
+  requestNotificationPermission,
+  setupNotificationChannels,
+} from '@/services/notifications';
 
 const OVERLAY_SETTING = 'overlay_interrupts';
 
@@ -35,6 +46,7 @@ interface SystemState {
   overlay: boolean | null;
   exactAlarm: boolean | null;
   health: PermissionState;
+  notifications: PermissionState;
 }
 
 const INITIAL: SystemState = {
@@ -45,6 +57,7 @@ const INITIAL: SystemState = {
   overlay: null,
   exactAlarm: null,
   health: 'unknown',
+  notifications: 'unknown',
 };
 
 export default function SignalsScreen() {
@@ -58,6 +71,11 @@ export default function SignalsScreen() {
   const refresh = useCallback(async () => {
     const bridge = getWatchBridge();
     const native = bridge.getModuleVersion() > 0;
+    const storedNotifications = readPermissions(db).notifications;
+    const notificationsAccess =
+      storedNotifications === 'skipped'
+        ? 'skipped'
+        : await recheckNotificationPermission(db).catch(() => 'unavailable' as const);
     const [usageAccess, battery, fullScreen, overlay, exactAlarm, healthAccess] = await Promise.all([
       native ? bridge.hasUsageAccess().catch(() => false) : Promise.resolve(false),
       native ? bridge.isIgnoringBatteryOptimizations().catch(() => null) : Promise.resolve(null),
@@ -74,8 +92,9 @@ export default function SignalsScreen() {
       overlay,
       exactAlarm,
       health: healthAccess,
+      notifications: notificationsAccess,
     });
-  }, []);
+  }, [db]);
 
   useFocusEffect(
     useCallback(() => {
@@ -91,6 +110,39 @@ export default function SignalsScreen() {
   const setSignal = (key: string, value: boolean) => {
     setBoolSetting(db, key, value);
     sync();
+  };
+  const setNotifications = (value: boolean) => {
+    if (!value) {
+      setBoolSetting(db, SETTING_NOTIFICATIONS, false);
+      void reconcileNotifications(db).catch(() => undefined);
+      return;
+    }
+    void (async () => {
+      const state = await requestNotificationPermission(db).catch(() => 'unavailable' as const);
+      if (state !== 'granted') {
+        setBoolSetting(db, SETTING_NOTIFICATIONS, false);
+        await refresh();
+        void reconcileNotifications(db).catch(() => undefined);
+        return;
+      }
+      await setupNotificationChannels().catch(() => false);
+      setBoolSetting(db, SETTING_NOTIFICATIONS, true);
+      await refresh();
+      void reconcileNotifications(db).catch(() => undefined);
+    })();
+  };
+  const askNotifications = () => {
+    if (system.notifications === 'granted') {
+      open(() => void openPermissionSettings(notificationAdapter));
+      return;
+    }
+    void requestNotificationPermission(db)
+      .catch(() => 'unavailable' as const)
+      .then(async (state) => {
+        setBoolSetting(db, SETTING_NOTIFICATIONS, state === 'granted');
+        await refresh();
+        void reconcileNotifications(db).catch(() => undefined);
+      });
   };
   const open = (action: () => void) => {
     try {
@@ -119,11 +171,16 @@ export default function SignalsScreen() {
           label="Notifications"
           caption="Reminders, morning reveals and interrupt delivery."
           value={notifications}
-          onValueChange={(value) => setSignal(SETTING_NOTIFICATIONS, value)}
+          onValueChange={setNotifications}
         />
       </Group>
 
       <Group label="System access">
+        <Row
+          label="Voice · notifications"
+          value={accessLabel(system.notifications)}
+          onPress={askNotifications}
+        />
         <Row
           label="Sight · usage access"
           value={accessLabel(system.usage)}

@@ -108,6 +108,40 @@ describe('validatePlan — bounds and caps', () => {
   });
 });
 
+describe('validatePlan — nudges', () => {
+  it('accepts up to four nudges per day and rejects a fifth', () => {
+    const ok = planWith((plan) => {
+      plan.nudges = Array.from({ length: 4 }, (_, i) => ({
+        key: `n${i}`,
+        at: `${String(9 + i).padStart(2, '0')}:00`,
+        text: `Nudge number ${i + 1}.`,
+      }));
+    });
+    expect(codes(validatePlan(ok, { restedYesterday: true }))).not.toContain('TOO_MANY_NUDGES');
+
+    const tooMany = planWith((plan) => {
+      plan.nudges = Array.from({ length: 5 }, (_, i) => ({
+        key: `n${i}`,
+        at: '10:00',
+        text: `Nudge number ${i + 1}.`,
+      }));
+    });
+    expect(codes(validatePlan(tooMany, { restedYesterday: true }))).toContain('TOO_MANY_NUDGES');
+  });
+
+  it('runs the copy scanner over nudge text', () => {
+    const caps = planWith((plan) => {
+      plan.nudges = [{ key: 'n1', at: '10:00', text: 'START NOW PLEASE' }];
+    });
+    expect(codes(validatePlan(caps, { restedYesterday: true }))).toContain('COPY_ALL_CAPS');
+
+    const emoji = planWith((plan) => {
+      plan.nudges = [{ key: 'n1', at: '10:00', text: 'Drink water 💧' }];
+    });
+    expect(codes(validatePlan(emoji, { restedYesterday: true }))).toContain('COPY_EMOJI');
+  });
+});
+
 describe('validatePlan — forbidden reward fields', () => {
   it('flags reward fields anywhere in the payload', () => {
     const raw = JSON.parse(JSON.stringify(VALID_PLAN)) as any;

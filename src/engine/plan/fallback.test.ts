@@ -19,6 +19,7 @@ describe('generateFallbackPlan — previous plan available', () => {
     expect(fb.rules).toEqual([]);
     expect(fb.wakeTriggers).toEqual([]);
     expect(fb.questions).toEqual([]);
+    expect(fb.nudges).toEqual([]);
   });
 
   it('scales effort down by 30% with the same themes', () => {
