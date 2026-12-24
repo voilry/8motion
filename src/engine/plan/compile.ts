@@ -67,7 +67,7 @@ export interface CompiledPlan {
   dungeons: CompiledDungeon[];
   quests: CompiledQuest[];
   sealedEvents: CompiledSealedEvent[];
-  questions: Array<{ id: string; key: string; day: LocalDate; state: 'pending' }>;
+  questions: { id: string; key: string; day: LocalDate; state: 'pending' }[];
   watchRules: WatchRule[];
   /** Determinism digest: changes iff output changes. */
   fingerprint: string;

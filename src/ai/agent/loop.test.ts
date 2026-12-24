@@ -12,7 +12,7 @@ const result = (partial: Partial<ChatResult>): ChatResult => ({
 });
 
 /** Scripted provider: pops one response per call; records requests. */
-function fakeProvider(script: Array<Partial<ChatResult>>) {
+function fakeProvider(script: Partial<ChatResult>[]) {
   const calls: ChatRequest[] = [];
   let i = 0;
   const provider = {

@@ -43,7 +43,7 @@ export class StatsRepo {
     this.db.run('UPDATE stats SET value = MAX(0, value + ?) WHERE id = ?', [delta, statId]);
   }
 
-  eventsSince(statId: string, sinceMs: number): Array<{ delta: number; source: string; at: number }> {
+  eventsSince(statId: string, sinceMs: number): { delta: number; source: string; at: number }[] {
     return this.db.all(
       'SELECT delta, source, at FROM stat_events WHERE stat_id = ? AND at >= ? ORDER BY at',
       [statId, sinceMs],
@@ -72,7 +72,7 @@ export class TitlesRepo {
     return true;
   }
 
-  list(): Array<{ id: string; name: string; earned_at: number }> {
+  list(): { id: string; name: string; earned_at: number }[] {
     return this.db.all('SELECT id, name, earned_at FROM titles ORDER BY earned_at');
   }
 
@@ -128,7 +128,7 @@ export class CodexRepo {
     return this.db.all<CodexSetRow>('SELECT * FROM codex_sets ORDER BY state DESC, name');
   }
 
-  items(setId: string): Array<{ id: string; name: string; rarity: string; hidden: number; earned_at: number | null }> {
+  items(setId: string): { id: string; name: string; rarity: string; hidden: number; earned_at: number | null }[] {
     return this.db.all(
       'SELECT id, name, rarity, hidden, earned_at FROM codex_items WHERE set_id = ?',
       [setId],

@@ -47,8 +47,8 @@ describe('14-day scripted simulation (hard mode)', () => {
       })(),
     });
 
-    const events: Array<keyof EngineEvents> = [];
-    let missedEvents: Array<{ xpLost: number }> = [];
+    const events: (keyof EngineEvents)[] = [];
+    let missedEvents: { xpLost: number }[] = [];
     engine.events.on('day_closed', () => events.push('day_closed'));
     engine.events.on('level_up', () => events.push('level_up'));
     engine.events.on('missed_days_applied', (e) => {

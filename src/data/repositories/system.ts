@@ -30,7 +30,7 @@ export class AiRunsRepo {
     );
   }
 
-  recent(limit = 20): Array<{ id: string; kind: string; started_at: number; status: string; tokens_in: number; tokens_out: number }> {
+  recent(limit = 20): { id: string; kind: string; started_at: number; status: string; tokens_in: number; tokens_out: number }[] {
     return this.db.all(
       'SELECT id, kind, started_at, status, tokens_in, tokens_out FROM ai_runs ORDER BY started_at DESC LIMIT ?',
       [limit],
@@ -55,7 +55,7 @@ export class EventLogRepo {
     ]);
   }
 
-  recent(limit = 50): Array<{ at: number; type: string; payload: unknown }> {
+  recent(limit = 50): { at: number; type: string; payload: unknown }[] {
     return this.db
       .all<{ at: number; type: string; payload_json: string | null }>(
         'SELECT at, type, payload_json FROM event_log ORDER BY id DESC LIMIT ?',
@@ -79,14 +79,14 @@ export class PredictionsRepo {
     );
   }
 
-  listForRef(refType: 'quest' | 'day', refId: string): Array<{ predicted_p: number; actual: number; error: number }> {
+  listForRef(refType: 'quest' | 'day', refId: string): { predicted_p: number; actual: number; error: number }[] {
     return this.db.all(
       'SELECT predicted_p, actual, error FROM predictions WHERE ref_type = ? AND ref_id = ?',
       [refType, refId],
     );
   }
 
-  recentDayErrors(limit = 30): Array<{ actual: number; error: number }> {
+  recentDayErrors(limit = 30): { actual: number; error: number }[] {
     return this.db.all(
       `SELECT actual, error FROM predictions WHERE ref_type = 'day' ORDER BY rowid DESC LIMIT ?`,
       [limit],
@@ -101,7 +101,7 @@ export class DecisionsRepo {
     this.db.run('INSERT INTO decisions (at, run_id, text) VALUES (?, ?, ?)', [at, runId ?? null, text]);
   }
 
-  recent(limit = 30): Array<{ at: number; runId: string | null; text: string }> {
+  recent(limit = 30): { at: number; runId: string | null; text: string }[] {
     return this.db
       .all<{ at: number; run_id: string | null; text: string }>(
         'SELECT at, run_id, text FROM decisions ORDER BY id DESC LIMIT ?',

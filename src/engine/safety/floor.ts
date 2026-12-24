@@ -50,8 +50,8 @@ export function detectCrisisLanguage(text: string): boolean {
 }
 
 /** All user-facing strings inside a plan, with paths (for banned-pattern scan). */
-export function collectPlanTexts(plan: Plan): Array<{ path: string; text: string }> {
-  const out: Array<{ path: string; text: string }> = [];
+export function collectPlanTexts(plan: Plan): { path: string; text: string }[] {
+  const out: { path: string; text: string }[] = [];
   const push = (path: string, text: string | undefined) => {
     if (text) out.push({ path, text });
   };

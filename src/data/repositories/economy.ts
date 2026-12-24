@@ -16,7 +16,7 @@ export class InventoryRepo {
     return row?.count ?? 0;
   }
 
-  all(): Array<{ itemKey: InventoryKind; count: number }> {
+  all(): { itemKey: InventoryKind; count: number }[] {
     return this.db
       .all<{ item_key: InventoryKind; count: number }>('SELECT item_key, count FROM inventory')
       .map((r) => ({ itemKey: r.item_key, count: r.count }));
@@ -90,7 +90,7 @@ export class MarketRepo {
   constructor(private readonly db: SqlDatabase) {}
 
   /** Replace the whole stock (plan-time write). */
-  replaceAll(items: Array<Omit<MarketStockRow, 'id'> & { id: string }>): void {
+  replaceAll(items: (Omit<MarketStockRow, 'id'> & { id: string })[]): void {
     this.db.run('DELETE FROM market_stock');
     for (const item of items) {
       this.db.run(

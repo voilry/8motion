@@ -23,7 +23,7 @@ const toolCall = (name: string, args: unknown, id = 'call_1') => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
-function scriptedProvider(script: Array<Partial<ChatResult> | Error>) {
+function scriptedProvider(script: (Partial<ChatResult> | Error)[]) {
   const calls: ChatRequest[] = [];
   let i = 0;
   return {

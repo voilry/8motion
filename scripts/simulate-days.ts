@@ -16,13 +16,12 @@ import { compilePlan } from '../src/engine/plan/compile';
 import { validatePlan } from '../src/engine/plan/validate';
 import { rngFromString } from '../src/engine/rng';
 import { addLocalDays } from '../src/engine/clock';
-import { questReward, applyXp } from '../src/engine/economy/progression';
+import { questReward, applyXp, rankForLevel } from '../src/engine/economy/progression';
 import { keysForCompletion } from '../src/engine/economy/roll';
 import { applyMissedDays } from '../src/engine/economy/penalties';
 import { closeDayTransaction, applyMissedDaysTransaction } from '../src/data/transactions';
 import { ProgressRepo } from '../src/data/repositories/progress';
 import { LedgerRepo } from '../src/data/repositories/ledger';
-import { DaysRepo } from '../src/data/repositories/days';
 import { PlansRepo } from '../src/data/repositories/plans';
 import { QuestsRepo } from '../src/data/repositories/quests';
 import { CodexRepo } from '../src/data/repositories/world';
@@ -30,7 +29,6 @@ import { pullGate, PULL_COST_KEYS } from '../src/services/gates';
 import { claimSetReward, listCodexSets } from '../src/services/codex';
 import { purchaseListing, applyInventoryItem } from '../src/services/market';
 import { MARKET } from '../src/engine/constants';
-import { rankForLevel } from '../src/engine/economy/progression';
 import { normalizeForSimilarity } from '../src/engine/text/similarity';
 
 const arg = (name: string, fallback: number) => {
@@ -59,7 +57,6 @@ async function main(): Promise<void> {
   await seedCoreMemory(memFs);
   const progress = new ProgressRepo(db);
   const ledger = new LedgerRepo(db);
-  const days = new DaysRepo(db);
   const plans = new PlansRepo(db);
   const quests = new QuestsRepo(db);
 
@@ -175,7 +172,7 @@ async function main(): Promise<void> {
     for (const q of planQuests) {
       const r = roll();
       const outcome: 'completed' | 'partial' | 'declined' = r < 0.72 ? 'completed' : r < 0.85 ? 'partial' : 'declined';
-      const planRow = parsedPlan.dungeons?.flatMap((d: { floors: Array<{ key: string; difficulty: number; rewardMultiplier: number }>; bossFloor: { key: string; difficulty: number; rewardMultiplier: number } }) => [...d.floors, d.bossFloor])
+      const planRow = parsedPlan.dungeons?.flatMap((d: { floors: { key: string; difficulty: number; rewardMultiplier: number }[]; bossFloor: { key: string; difficulty: number; rewardMultiplier: number } }) => [...d.floors, d.bossFloor])
         .find((pq: { key: string }) => pq.key === q.local_key) ?? parsedPlan.quests?.find((pq: { key: string }) => pq.key === q.local_key);
       const difficulty = planRow?.difficulty ?? 2;
       const multiplier = planRow?.rewardMultiplier ?? 1;

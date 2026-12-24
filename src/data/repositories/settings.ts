@@ -36,7 +36,7 @@ export class SettingsRepo {
     this.db.run('DELETE FROM settings WHERE key = ?', [key]);
   }
 
-  all(): Array<{ key: string; value: unknown; updatedAt: number }> {
+  all(): { key: string; value: unknown; updatedAt: number }[] {
     return this.db
       .all<{ key: string; value_json: string; updated_at: number }>(
         'SELECT key, value_json, updated_at FROM settings ORDER BY key',

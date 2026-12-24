@@ -47,7 +47,7 @@ const COLS: Record<keyof ProgressRow, string> = {
   keyQuestsSinceKey: 'key_quests_since_key',
 };
 
-const EDITABLE = new Set(Object.keys(COLS) as Array<keyof ProgressRow>);
+const EDITABLE = new Set(Object.keys(COLS) as (keyof ProgressRow)[]);
 
 function fromRow(r: Record<string, unknown>): ProgressRow {
   return {
@@ -84,7 +84,7 @@ export class ProgressRepo {
   patch(patch: Partial<ProgressRow>): ProgressRow {
     const sets: string[] = [];
     const values: (string | number | null)[] = [];
-    for (const [key, value] of Object.entries(patch) as Array<[keyof ProgressRow, unknown]>) {
+    for (const [key, value] of Object.entries(patch) as [keyof ProgressRow, unknown][]) {
       if (!EDITABLE.has(key)) throw new Error(`Cannot patch progress field: ${key}`);
       sets.push(`${COLS[key]} = ?`);
       values.push(value as string | number | null);

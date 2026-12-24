@@ -12,7 +12,7 @@ const ALL_STATES: DungeonState[] = [
   'cleared', 'collapsed', 'abandoned',
 ];
 
-const LEGAL: Array<[DungeonState, DungeonEventType, DungeonState]> = [
+const LEGAL: [DungeonState, DungeonEventType, DungeonState][] = [
   ['locked', 'reveal', 'discovered'],
   ['locked', 'window_over', 'collapsed'],
   ['discovered', 'open', 'open'],

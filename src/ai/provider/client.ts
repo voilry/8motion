@@ -183,7 +183,7 @@ export class ChatProvider {
       throw new ProviderError('invalid_response', 'Response was not valid JSON', response.status, false);
     }
 
-    const choice = (parsed as { choices?: Array<Record<string, unknown>> })?.choices?.[0];
+    const choice = (parsed as { choices?: Record<string, unknown>[] })?.choices?.[0];
     if (!choice) {
       throw new ProviderError('invalid_response', 'Response contained no choices', response.status, false);
     }

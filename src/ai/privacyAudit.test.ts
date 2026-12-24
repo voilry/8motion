@@ -71,7 +71,7 @@ describe('outbound AI payload privacy', () => {
   });
 
   it('sends the key only in the Authorization header, never the body, error or logger', async () => {
-    const calls: Array<{ headers: Record<string, string>; body: string }> = [];
+    const calls: { headers: Record<string, string>; body: string }[] = [];
     const fetchFn: FetchLike = async (_url, init) => {
       calls.push({ headers: init.headers, body: init.body });
       throw new Error(`request failed while using ${API_KEY}`);

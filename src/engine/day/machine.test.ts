@@ -12,7 +12,7 @@ describe('transitionDay', () => {
   });
 
   it('rejects illegal transitions', () => {
-    const illegal: Array<[Parameters<typeof transitionDay>[0], Parameters<typeof transitionDay>[1]]> = [
+    const illegal: [Parameters<typeof transitionDay>[0], Parameters<typeof transitionDay>[1]][] = [
       ['planned', 'close'],
       ['planned', 'auto_close'],
       ['active', 'open'],

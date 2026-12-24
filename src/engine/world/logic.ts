@@ -47,7 +47,7 @@ export function statDelta(rule: StatEvidenceRule, o: StatEvidenceOutcome): numbe
 }
 
 export function statDeltasForOutcome(
-  stats: Array<{ id: string; rule: StatEvidenceRule }>,
+  stats: { id: string; rule: StatEvidenceRule }[],
   outcome: StatEvidenceOutcome,
 ): StatDelta[] {
   const out: StatDelta[] = [];
@@ -142,7 +142,7 @@ export function validateCodexSetProposal(set: CodexSetProposal): CodexValidation
 }
 
 /** True when every item in the set has been earned. */
-export function isSetComplete(items: Array<{ earnedAt?: number | null }>): boolean {
+export function isSetComplete(items: { earnedAt?: number | null }[]): boolean {
   return items.length > 0 && items.every((i) => i.earnedAt != null);
 }
 

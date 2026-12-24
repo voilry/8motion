@@ -24,7 +24,7 @@ const toolCall = (name: string, args: unknown, id = 'call_1') => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
-function scriptedProvider(script: Array<Partial<ChatResult> | Error>) {
+function scriptedProvider(script: (Partial<ChatResult> | Error)[]) {
   const calls: ChatRequest[] = [];
   let i = 0;
   return {
@@ -51,7 +51,7 @@ const validPayload = {
   stat_proposals: [
     { name: 'Deep Focus', description: 'Uninterrupted single-task depth', evidence: ['quest category deep_work'] },
   ],
-  title_proposals: [] as Array<{ name: string; description: string; evidence: string }>,
+  title_proposals: [] as { name: string; description: string; evidence: string }[],
   notes: 'Steady week.',
 };
 

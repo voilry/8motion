@@ -33,8 +33,8 @@ jest.mock('react-native-reanimated', () => ({
   withTiming: jest.fn((value: unknown) => value),
 }));
 jest.mock('@shopify/react-native-skia', () => {
-  const ReactLib = require('react');
-  const { View } = require('react-native');
+  const ReactLib = jest.requireActual('react') as typeof import('react');
+  const { View } = jest.requireActual('react-native') as typeof import('react-native');
   const Box = (props: { children?: React.ReactNode }) =>
     ReactLib.createElement(View, null, props.children);
   return {

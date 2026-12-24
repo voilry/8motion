@@ -43,7 +43,7 @@ export interface DayPredictionSummary {
 
 export function summarizeDay(
   predictedCompletion: number,
-  quests: Array<{ questKey: string; predicted: number; outcome: QuestOutcomeLabel }>,
+  quests: { questKey: string; predicted: number; outcome: QuestOutcomeLabel }[],
 ): DayPredictionSummary {
   const scores = quests.map((q) => scoreQuestPrediction(q.questKey, q.predicted, q.outcome));
   const mae = scores.length === 0 ? 0 : scores.reduce((a, s) => a + s.absoluteError, 0) / scores.length;

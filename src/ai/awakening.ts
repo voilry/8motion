@@ -146,7 +146,7 @@ const memoryToolSpecs = (): ToolDefinition[] => [
   },
 ];
 
-function renderStatsFile(stats: Array<z.infer<typeof statProposal>>, date: string): string {
+function renderStatsFile(stats: z.infer<typeof statProposal>[], date: string): string {
   const body = stats
     .map(
       (s) =>

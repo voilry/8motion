@@ -50,7 +50,7 @@ interface SectionSpan {
 }
 
 function parseSections(lines: string[]): SectionSpan[] {
-  const heads: Array<{ line: number; level: number; text: string }> = [];
+  const heads: { line: number; level: number; text: string }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const m = HEADING_RE.exec(lines[i]!);
     if (m) heads.push({ line: i, level: m[1]!.length, text: m[2]! });

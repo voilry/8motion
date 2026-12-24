@@ -88,7 +88,7 @@ export interface CloseDayResult {
     xpLost: number;
     goldLost: number;
     streakLost: number;
-    rolls: Array<{ questId: string; kind: RollKind }>;
+    rolls: { questId: string; kind: RollKind }[];
   };
 }
 
@@ -121,11 +121,11 @@ export function createEngine(deps: EngineDeps = {}): Engine {
 
   const closeDay: Engine['closeDay'] = (state, day, quests) => {
     const ledger: LedgerEntry[] = [];
-    const rolls: Array<{ questId: string; kind: RollKind }> = [];
-    const failedStakes: Array<{
+    const rolls: { questId: string; kind: RollKind }[] = [];
+    const failedStakes: {
       questId: string;
       preview: ReturnType<typeof questStake>;
-    }> = [];
+    }[] = [];
     let xpEarned = 0;
     let goldEarned = 0;
     let keysEarned = 0;

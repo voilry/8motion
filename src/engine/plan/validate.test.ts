@@ -78,7 +78,7 @@ describe('validatePlan — bounds and caps', () => {
     // standard mode allows only stakes 0-1
     expect(codes(validatePlan(p, { restedYesterday: true }))).toContain('STAKES_CAP');
     // hard mode allows level 2
-    doesNotThrow: {
+    {
       const ok = validatePlan({ ...p, mode: 'hard' }, { restedYesterday: true });
       expect(codes(ok)).not.toContain('STAKES_CAP');
     }

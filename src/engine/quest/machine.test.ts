@@ -16,7 +16,7 @@ const ALL_STATES: QuestState[] = [
   'completed', 'partial', 'declined', 'expired', 'rerolled',
 ];
 
-const LEGAL: Array<[QuestState, Parameters<typeof transitionQuest>[1], QuestState]> = [
+const LEGAL: [QuestState, Parameters<typeof transitionQuest>[1], QuestState][] = [
   ['sealed', 'offer', 'offered'],
   ['offered', 'accept', 'accepted'],
   ['offered', 'decline', 'declined'],

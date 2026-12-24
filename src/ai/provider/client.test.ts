@@ -30,11 +30,11 @@ const res = (status: number, body: string) => ({
 const noSleep = () => Promise.resolve();
 const instantRandom = () => 0;
 
-function fetchReturning(...responses: Array<{ status: number; text: string }>): {
+function fetchReturning(...responses: { status: number; text: string }[]): {
   fetchFn: FetchLike;
-  calls: Array<{ url: string; body: string; headers: Record<string, string> }>;
+  calls: { url: string; body: string; headers: Record<string, string> }[];
 } {
-  const calls: Array<{ url: string; body: string; headers: Record<string, string> }> = [];
+  const calls: { url: string; body: string; headers: Record<string, string> }[] = [];
   let i = 0;
   const fetchFn: FetchLike = async (url, init) => {
     calls.push({ url, body: init.body, headers: init.headers });
