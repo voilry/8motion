@@ -111,7 +111,7 @@ class WatcherService : Service() {
     // Persist before presenting: a process death cannot deliver the same rule
     // repeatedly. Replay of the event line itself is idempotent in JS.
     store.markRuleFired(fire.rule.id, today)
-    val candidate = store.readCandidates().firstOrNull { it.first == fire.rule.refId }
+    val candidate = store.readCandidates().firstOrNull { it.refId == fire.rule.refId }
     if (candidate != null) {
       store.writeBudgetMirror(BudgetGate.recordFire(mirror, now))
     }

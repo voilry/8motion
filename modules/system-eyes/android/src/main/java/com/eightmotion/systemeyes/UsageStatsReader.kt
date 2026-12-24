@@ -31,7 +31,7 @@ class UsageStatsReader(private val context: Context) {
     val end = System.currentTimeMillis()
     val start = end - windowMinutes * 60_000L
     val mgr = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-    val stats = mgr.queryUsageStats(UsageStatsManager.INTERVAL_BEST_EFFORT, start, end) ?: return emptyMap()
+    val stats = mgr.queryUsageStats(UsageStatsManager.INTERVAL_BEST, start, end) ?: return emptyMap()
     val totals = HashMap<String, Double>()
     for (s in stats) {
       val pkg = s.packageName ?: continue
@@ -50,7 +50,7 @@ class UsageStatsReader(private val context: Context) {
     val now = System.currentTimeMillis()
     val startOfDay = startOfLocalDay(now)
     val mgr = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-    val stats = mgr.queryUsageStats(UsageStatsManager.INTERVAL_BEST_EFFORT, startOfDay, now)
+    val stats = mgr.queryUsageStats(UsageStatsManager.INTERVAL_BEST, startOfDay, now)
       ?: return null
     var screenMinutes = 0.0
     val byCategory = HashMap<String, Double>()

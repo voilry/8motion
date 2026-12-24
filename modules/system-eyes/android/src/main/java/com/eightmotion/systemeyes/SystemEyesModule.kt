@@ -24,7 +24,7 @@ class SystemEyesModule : Module() {
     Function("startWatcher") {
       val store = StateStore(context)
       if (!store.readWatcherEnabled() || !UsageStatsReader(context).hasUsageAccess()) {
-        return@Function
+        return@Function false
       }
       val intent = Intent(context, WatcherService::class.java)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -32,6 +32,7 @@ class SystemEyesModule : Module() {
       } else {
         context.startService(intent)
       }
+      true
     }
     Function("stopWatcher") {
       context.stopService(Intent(context, WatcherService::class.java))
@@ -98,7 +99,7 @@ class SystemEyesModule : Module() {
         context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       }
     }
-    AsyncFunction("getTodayUsageDigest") Coroutine {
+    AsyncFunction("getTodayUsageDigest") Coroutine { ->
       val store = StateStore(context)
       val digest = UsageStatsReader(context).todayDigest(store.readOverrides())
       if (digest == null) null else mapOf(
