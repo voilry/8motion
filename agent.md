@@ -241,9 +241,10 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `agent.md` | This file | done |
 | `docs/plan.md` | Concept doc (renamed from `Plan.md`) | provided |
 | `docs/design.md` | Design guide (renamed from `Design.md`) | provided |
-| `docs/RELEASING.md` | Keystore, secrets, release verification guide | done (T0.10) |
+| `docs/RELEASING.md` | Keystore, secrets, manual `workflow_dispatch` APK artifacts, tag-triggered `release.yml`, verification and versioning guide | done (T0.10, T11.9 docs) |
+| `CHANGELOG.md` | Release notes for 0.1.0 (prepared, not yet tagged/published) | done (T11.9) |
 | `app.config.ts` | Dynamic Expo config (android-only, minSdk 26, cleartext off, arm v7+v8a, R8, versionCode from env, expo-audio) | done (T0.5, T6.9) |
-| `app/_layout.tsx` | Root layout: boot sequence, native drain/sync on boot+resume, splash, notification handler, shared sealed Notice queue, boot-aware routing, error screen | done (T5.1, T6, T8.5) |
+| `app/_layout.tsx` | Root layout: boot sequence with integrity gate and corruption recovery UI, native drain/sync on boot+resume, splash, notification handler, shared sealed Notice queue, boot-aware routing, error screen | done (T5.1, T6, T8.5, T11.5) |
 | `app/(tabs)/_layout.tsx` | Four tabs behind the custom Dock (`navigateToTab`) | done (T5.2) |
 | `app/(tabs)/index.tsx` | Space: Core, System line, one primary action, swipe-up to Today | done (T5.3) |
 | `app/(tabs)/today.tsx` | Today: dungeon floors from live quest state, close-day entry | done (T5.4) |
@@ -256,8 +257,8 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/features/vault/ShopView.tsx` | Shop: code-priced grid, purchase sheet, guaranteed shard picks, pack usage | done (T7.3, T7.5) |
 | `app/(tabs)/you/index.tsx` | You: Core, level/rank/streak/mode/persona | done (T5.2) |
 | `app/(tabs)/you/_layout.tsx` | Headerless nested You stack | done (T6.9) |
-| `app/(tabs)/you/settings.tsx` | Plain grouped Settings list with export | done (T6.9 UI) |
-| `app/(tabs)/you/{letter,goals,mode,persona,schedule,signals,overrides,provider,reset}.tsx` | Editable profile, mode/persona lock-in UI, schedule validation, signal toggles, override controls, AI provider/test/clear, destructive reset | done (T6.9 code; device QA pending) |
+| `app/(tabs)/you/settings.tsx` | Plain grouped Settings list with one-way export, low-storage failure copy and reset entry | done (T6.9 UI, T11.6) |
+| `app/(tabs)/you/{letter,goals,mode,persona,schedule,signals,overrides,provider,reset}.tsx` | Editable profile, mode/persona lock-in UI, schedule validation, signal toggles, override controls, AI provider/test/clear and confirmed destructive reset with concrete failure copy | done (T6.9, T11.3/T11.5/T11.6 code; device QA pending) |
 | `app/awakening.tsx`, `src/features/awakening/*` | Resumable one-focus awakening, assessment, letter, goals, mode/persona, permission scenes, schedule and finalization | done (T6.1–T6.4, T6.7; T6.5 device/native pending) |
 | `src/features/questions/QuestionCard.tsx` | Accessible five-type question sheet (single/multi/ranking/slider/text) | done (T6.8) |
 | `src/features/questions/QuestionHost.tsx` | Space-only polling host; never shows over a running quest | done (T6.8) |
@@ -275,11 +276,14 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/theme/__tests__/theme.test.ts` | Token snapshot guard + spring damping assertions | done (T1.2) |
 | `src/ui/fonts.ts` | Bundled font loading + splash hold/fallback | done (T1.3) |
 | `src/ui/Text.tsx` | Text primitive (variants, tones, sentence-case guard) | done (T1.4) |
-| `src/ui/Background.tsx` | Gradient + ember glow + grain Skia background | done (T1.5) |
+| `src/ui/Background.tsx` | Gradient + ember glow + grain Skia background; ambient drift pauses off-focus/background/reduced-motion | done (T1.5, T11.1/T11.2) |
 | `src/ui/useReducedMotion.ts` | Reduce-motion hook | done (T1.5) |
+| `src/ui/useScreenActive.ts` | Focus + app-foreground activity hooks and `ambientMotionActive` gate | done (T11.1/T11.2) |
+| `src/ui/__tests__/motion.test.tsx` | Ambient gating tests for Background/Core (focus, AppState, reduced motion) | done (T11.1/T11.2) |
+| `src/ui/BootError.tsx`, `src/ui/__tests__/BootError.test.tsx` | Startup failure retry vs corrupt-database backup-and-reset confirmation flow | done (T11.5) |
 | `src/ui/core/forms.ts` | Core outline engine: 64-pt resampled/normalized morphs, rank forms, circle↔arch | done (T1.6) |
 | `src/ui/core/liquid.ts` | Liquid-fill body curve for quest state | done (T1.6) |
-| `src/ui/core/Core.tsx` | The Core: Skia canvas, morph/breath/liquid/glow, 7 states, a11y labels | done (T1.7) |
+| `src/ui/core/Core.tsx` | The Core: Skia canvas, morph/breath/liquid/glow, 7 states, a11y labels; ambient/press motion gates on focus/foreground/reduced motion | done (T1.7, T11.1/T11.2) |
 | `src/ui/core/forms.test.ts`, `src/ui/core/liquid.test.ts` | Core engine unit tests (16) | done (T1.6) |
 | `src/ui/Button.tsx` | Button variants | done (T1.8) |
 | `src/ui/Chip.tsx` | Chips (default/selected/stakes/reward) | done (T1.8) |
@@ -333,7 +337,8 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/data/db/migrations.ts` | Migrations 001 (full §8.1 schema) and 002 (day-scoped runtime rows + question slider bounds) | done (T3.2, Phase 6) |
 | `src/data/db/migrate.ts` | Runner: `user_version`, idempotent, transactional | done (T3.1) |
 | `src/data/db/expoSqlite.ts` | App driver on `expo-sqlite` sync API | done (T3.1) |
-| `src/data/db/singleton.ts` | App-wide `getDatabase()`: open + pragmas + migrate once | done (T3.1) |
+| `src/data/db/singleton.ts` | App-wide `getDatabase()`: open + integrity check + pragmas + migrate once, resettable for corruption recovery | done (T3.1, T11.5) |
+| `src/data/db/integrity.ts`, `integrity.test.ts` | `initializeDatabase` quick_check gate, typed `DatabaseCorruptionError` and corruption-message classification | done (T11.5) |
 | `src/data/db/nodeSqlite.ts` | Node driver for tests (`node:sqlite`) | done (T3.1) |
 | `src/data/repositories/*.ts` | settings, progress, ledger, days, plans, quests, world, economy, system (ai_runs/event_log/predictions/decisions/usage_digests) | done (T3.3, T3.5) |
 | `src/data/transactions.ts` | Atomic close-day / missed-days / gate-pull (ledger + progress + day rows in one tx) | done (T3.4) |
@@ -357,11 +362,16 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `src/services/onboarding.ts`, `onboarding.test.ts` | Resumable awakening draft, legacy/fresh detection, idempotent finalization and letter archive handoff | done (T6.1, T6.3, T6.7) |
 | `src/services/permissions.ts`, `permissions.test.ts` | Honest permission state machine with persistent skip/recheck; no fake native grants | done (T6.5, native grants pending Phase 8) |
 | `src/services/permissionAdapters.ts` | Expo notification adapter; usage/battery/health routes open system screens until Phase 8 native APIs exist | done (T6.5, partial) |
-| `src/services/providerSettings.ts`, `providerSettings.test.ts` | Mock/live key/keystore-only config, connection test, live-ready status | done (T6.9) |
+| `src/services/providerSettings.ts`, `providerSettings.test.ts` | Mock/live key/keystore-only config, typed connection-test failures, live-ready status | done (T6.9, T11.3) |
 | `src/services/profile.ts`, `profile.test.ts` | Read/write up to two goals and verbatim/archived letter | done (T6.3, T6.9) |
 | `src/services/questions.ts`, `questions.test.ts` | Question eligibility, daily budget, sealed gating, answer validation and answered/skipped events | done (T6.8) |
 | `src/services/overrides.ts`, `overrides.test.ts` | Sick/travel/exams/leave-me-alone activation, expiry, quest shrink and penalty suppression | done (T6.10) |
-| `src/services/dataPortability.ts`, `dataPortability.test.ts` | JSON export of tables/memory without key material; reset with provider settings preserved | done (T6.9) |
+| `src/services/dataPortability.ts`, `dataPortability.test.ts` | One-way JSON export of all tables/memory without key material; confirmed reset preserving only `ai_*` settings with memory/DB rollback and failure reporting | done (T6.9, T11.6) |
+| `src/services/dbRecovery.ts`, `dbRecovery.test.ts` | Corruption backup-before-delete of DB + sidecars, failure stages and sortable backup IDs | done (T11.5) |
+| `src/services/dbRecoveryFs.ts` | Expo filesystem IO for DB backup/recovery (documents/db-backups) | done (T11.5) |
+| `src/services/exportFile.ts`, `exportFile.test.ts`, `exportFileExpo.ts` | Export shape validation, low-storage/write failure mapping, share fallback and Expo cache/share adapter | done (T11.6) |
+| `src/services/edgeCases.test.ts` | Zone travel, manual clock, process-death mid-quest/mid-close edge tests | done (T11.5) |
+| `src/ai/privacyAudit.test.ts` | Outbound payload, header-only key, log redaction and export-isolation audit tests | done (T11.7) |
 | `src/services/gates.ts`, `gates.test.ts` | Transactional Gate pull: pool from active codex set, rarity step-down, duplicates → shards, pity + odds straight from engine constants | done (T7.2, T7.3) |
 | `src/services/codex.ts`, `codex.test.ts` | Codex view models, hint sheets, set-claim (title + unlock next set), hidden entries gated until earned | done (T7.4) |
 | `src/services/market.ts`, `market.test.ts` | Code-priced stock (AI-themed items persisted by plan persistence), shard exchange, inventory effects for shield/reroll/rest pass/xp boost/cooldown lift | done (T7.5) |
@@ -417,7 +427,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `assets/notification-icon.png` | White Core glyph for notification icon | done (T0.5) |
 | `assets/splash-icon.png` | Splash image (Core on space via config) | done (T0.1) |
 | `.gitignore` | Ignores node_modules, .expo, /android, /ios, keys, .env | done (T0.6) |
-| `package.json` / `package-lock.json` | Deps and scripts (typecheck, lint, check:design, test, verify; expo-audio/expo-sharing for T6.9) | done (T0.1, T0.3, T0.4, T6.9) |
+| `package.json` / `package-lock.json` | Deps and scripts (typecheck, lint, check:design, test, verify; expo-audio/expo-sharing for T6.9); SDK 58 patch versions aligned at Phase 11 | done (T0.1, T0.3, T0.4, T6.9, T11) |
 | `tsconfig.json` | Strict TS, `@/*` -> `src/*`, explicit types node+jest | done (T0.4) |
 | `babel.config.js` | babel-preset-expo (needed by jest) | done (T0.4) |
 | `metro.config.js` | Default + `.onnx`/`.txt`/`.wav` asset extensions | done (T0.4, T6.9) |
@@ -1217,16 +1227,16 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 
 ### Phase 11: Hardening and release (Milestone M4)
 
-- [ ] **T11.1 Accessibility pass:** labels, contrast checks, 130% font scale, reduced motion everywhere, TalkBack on Space, Quest, Complete Day, Gate. **Done when:** checklist in design.md 17 passes.
-- [ ] **T11.2 Performance pass:** profile Space and Gate on a mid-range phone, cap ambient layers, check memory and cold start against 18.3. **Done when:** budgets met.
-- [ ] **T11.3 Copy audit:** every string in the app against design.md 16 (sentence case, short, no filler). **Done when:** a list of all strings is reviewed and fixed.
-- [ ] **T11.4 Design checklist run** (design.md 21) on every screen with notes recorded in section 23. **Done when:** all twelve checks pass per screen.
-- [ ] **T11.5 Edge cases:** DST and zone travel, clock changes, process death mid-quest and mid-close, low storage, DB corruption recovery (backup then guided reset). **Done when:** each scenario is tested or manually verified.
-- [ ] **T11.6 Data export and reset** (JSON export without secrets; reset with confirmation). **Done when:** export is complete and import-compatible or explicitly one-way, as logged in decisions.
-- [ ] **T11.7 Security and privacy pass:** secret handling, log redaction, confirm no raw package names or raw app lists leave the device, request payload inspection. **Done when:** an audit note is added to section 23.
-- [ ] **T11.8 Release APK QA** across the matrix in 18.2 including R8 behavior. **Done when:** all scenarios pass on the release build from CI.
-- [ ] **T11.9 Versioning and release:** version in `package.json`, changelog, finalize `docs/RELEASING.md`, tag `v0.1.0`, and let `release.yml` publish. **Done when:** a GitHub Release exists with a signed APK that installs.
-- [ ] **T11.10 Retrospective:** update this file, list known issues and a next backlog (the parked items in plan.md section 21 stay parked). **Done when:** sections 22 and 23 are current.
+- [ ] **T11.1 Accessibility pass:** labels, contrast checks, 130% font scale, reduced motion everywhere, TalkBack on Space, Quest, Complete Day, Gate. **Done when:** checklist in design.md 17 passes. — Code-side hardening done: ambient Skia/Reanimated motion now pauses when unfocused, backgrounded or reduced-motion is on (`useScreenActive.ts`, `Background`, `Core`, wired through every screen); touch targets raised to 48dp minimum with 56dp primary actions; settings, input, sheet, chip and switch focus/label states reviewed; state-describing Core labels covered by `motion.test.tsx`. Real TalkBack, 130% system font scale and device contrast checks were not run (no Android device/emulator on host); stays open.
+- [ ] **T11.2 Performance pass:** profile Space and Gate on a mid-range phone, cap ambient layers, check memory and cold start against 18.3. **Done when:** budgets met. — Ambient motion gating implemented and unit-tested; no mid-range device profiling, memory measurement or cold-start timing was performed. Stays open.
+- [x] **T11.3 Copy audit:** every string in the app against design.md 16 (sentence case, short, no filler). **Done when:** a list of all strings is reviewed and fixed. — All UI strings in `app/` and `src/features/` (including awakening content, notifications, big moments, settings, errors and empty states) were extracted and reviewed; filler/error strings fixed to state what happened and what to do, all-caps labels removed from the dev gallery, and generic notices replaced with concrete copy. `check:design` reports 0 errors. Summary recorded in §23.3.
+- [ ] **T11.4 Design checklist run** (design.md 21) on every screen with notes recorded in section 23. **Done when:** all twelve checks pass per screen. — Static code-level review for every route is recorded in §23.3 (focal point, borders, case/copy, accent, shapes, motion gating, thumb/action sizing and logic); the visual/device checks (40%/70% emptiness proportion, rendered contrast, true 130% scale, TalkBack traversal, 60fps) were not performed on a device. Stays open.
+- [x] **T11.5 Edge cases:** DST and zone travel, clock changes, process death mid-quest and mid-close, low storage, DB corruption recovery (backup then guided reset). **Done when:** each scenario is tested or manually verified. — `edgeCases.test.ts` covers app-day DST boundary, eastward zone travel flagging the unclosed local day without penalizing, manual clock forward/backward and next-day boundary, no wrong-date close after travel, kill/reopen mid-quest (state/timer retained, paid once), deadline expiry while dead, and mid-close rollback then retry paying once. `exportFile.test.ts` covers low-storage refusal/ENOSPC mapping and share fallback; `integrity.test.ts`, `dbRecovery.test.ts` and `BootError.test.tsx` cover corruption detection, backup-before-delete recovery with failure stages, confirmation UI and guided reset. All are host tests; no device manual pass claimed.
+- [x] **T11.6 Data export and reset** (JSON export without secrets; reset with confirmation). **Done when:** export is complete and import-compatible or explicitly one-way, as logged in decisions. — One-way JSON export includes all SQLite tables and memory files, never reads the secure store and excludes the API key; no import path ships in v0.1.0 (D-080). Export file writing checks free space, maps storage/write failures and falls back when sharing is unavailable. Reset requires typing confirmation, snapshots/deletes user memory roots, clears tables while preserving only `ai_*` settings, restores memory on DB failure and reports rollback completeness. Covered by `dataPortability.test.ts`, `exportFile.test.ts` and `privacyAudit.test.ts`.
+- [x] **T11.7 Security and privacy pass:** secret handling, log redaction, confirm no raw package names or raw app lists leave the device, request payload inspection. **Done when:** an audit note is added to section 23. — Audit note recorded in §23.3: API key lives only in secure store and travels only in the `Authorization` header; provider errors and logger redact key-shaped values before reaching the in-memory ring; digest/user-message construction filters usage through the category allowlist and drops package-shaped inputs; exports never touch the secure store. Evidence: `privacyAudit.test.ts` (no live third-party call made; inspection is unit-level).
+- [ ] **T11.8 Release APK QA** across the matrix in 18.2 including R8 behavior. **Done when:** all scenarios pass on the release build from CI. — No Android SDK, emulator or device on this host; no release APK was built or QA'd. Stays open.
+- [ ] **T11.9 Versioning and release:** version in `package.json`, changelog, finalize `docs/RELEASING.md`, tag `v0.1.0`, and let `release.yml` publish. **Done when:** a GitHub Release exists with a signed APK that installs. — `package.json` is at 0.1.0, `CHANGELOG.md` added, and `docs/RELEASING.md` corrected to document manual `workflow_dispatch` APK artifacts, tag-triggered `release.yml`, signing, versioning and verification. No tag was cut and no GitHub Release exists; blocked on T11.8/device QA. Stays open.
+- [x] **T11.10 Retrospective:** update this file, list known issues and a next backlog (the parked items in plan.md section 21 stay parked). **Done when:** sections 22 and 23 are current. — §22 lists known issues and next backlog (parked plan.md §21 items remain parked); §23.1 status, §23.2 session log and §23.3 audits updated; §5.2 file map refreshed; decisions D-080..D-083 logged.
 
 ---
 
@@ -1359,6 +1369,10 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-077 | Auto-run requires onboarding complete, the auto-run toggle on (default off), current time past `completeDayTime`, today's app-day active, a configured provider (mock counts; incomplete live does not), network reachable, and no active nightly run lock (stale rows may be reclaimed). It closes as `auto_closed` through the single `closeDayFor` payout path, then plans the next day and settles the reveal. The worker never pre-acquires the nightly lock (`runNightlyPlan` takes it). App-open catch-up flags a due-but-unexecuted auto-run for Complete Day instead of silently closing, retries failed/missing planning, and clears stale pending reveals without inventing a plan | Auto-run is a best-effort convenience that must never bypass the authoritative payout/lock path, double-run, or pretend a plan exists when planning fails/locks |
 | D-078 | Reveal settlement recognizes only `submitted`/`fallback`/`already_planned` with a plan id; `failed`, `already_running` or a missing plan id leave no pending reveal and cannot reveal. Complete Day, auto-run and catch-up pass the planner's plan id into this check | A locked or failed planner must not leave the app pointing at a pending plan that does not exist |
 | D-079 | Background auto-run uses one `expo-background-task` worker (`eightmotion-auto-run`) at the 15-minute minimum, registered only when onboarding is complete and the auto-run toggle is on; a custom `index.js` entry defines the task before `expo-router/entry` so a headless launch has it at module scope. The auto-run settings surface shows optional battery-exemption status/open guidance with `expo-device` manufacturer hints and degrades when native screens are unavailable | WorkManager cadence is best effort, and the task must exist before any UI mounts in a headless process; OEM battery guidance is optional, not a hard dependency |
+| D-080 | Export is one-way in v0.1.0: `8motion-export` version 1 JSON containing every SQLite table and every memory file, produced without reading the secure store (the API key never appears). No import path ships; the settings UI labels the backup one-way. Export file writing refuses when known free space is below payload + 64 KiB, maps storage/write failures to typed copy, and keeps the written file when sharing is unavailable. Reset snapshots the `user/world/scratch/quests/ops` memory, removes it, clears every table except settings and keeps only `ai_*` settings, recreates fresh `progress`/`gate_state` singletons, and restores memory if memory deletion or the DB transaction fails, reporting rollback completeness | A complete, honest backup is still useful without an import contract that has no conflict-resolution design; reset is destructive, so it must not silently leave half a state behind or leak the provider key |
+| D-081 | Database open runs `PRAGMA quick_check` plus corruption-error classification through `initializeDatabase`; damage surfaces as `DatabaseCorruptionError`. Boot offers backup-then-guided-reset: all present `8motion.db` files and sidecars are copied to `documents/db-backups/<sortable timestamp>/` before any delete begins, backup failure leaves every file untouched, delete failure reports that backup exists, and the user confirms the reset before it runs | A damaged database must never be silently deleted or reset without a recoverable copy, and the user must understand what happened and what will be cleared |
+| D-082 | Ambient Skia/Reanimated motion runs only when the screen is focused, the app is foregrounded and reduced motion is off (`ambientMotionActive` via `useScreenActive`/`useAppActive`); screens pass `active` to `Background` and `Core`, and inactive/reduced-motion states snap Core morphs to their target instead of animating. Interactive touch targets are at least 48dp (56dp for primary actions) across shared primitives and screen-specific controls | Design.md 17 requires motion to pause off-screen or backgrounded and accessibility targets to stay reachable; ambient animation must never burn frames or ignore reduce-motion |
+| D-083 | Privacy/security audit confirms: API key lives only in secure store and is sent only in the provider's `Authorization` header; provider error text and the in-memory logger redact key-shaped values before storage; usage/health digest inputs require opt-in and the digest/user-message builder accepts only the ten usage category labels (package-shaped values are dropped); export/reset never read secure store. Evidence is `privacyAudit.test.ts`, `digest.ts`, `provider/client.ts` and `logger.ts`. Inspection is code/unit-level; no live third-party provider call or Android network capture was performed | Secrets, raw package names and raw app lists must never leave the device or persist in logs/backups; the claim must state its verification boundary |
 
 ---
 
@@ -1374,6 +1388,15 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | Q4 | Final tuning of penalty percentages, caps, odds and budgets | Proposed defaults in `constants.ts` | Playtesting |
 | Q5 | Whether to publish on Google Play | Sideload only (D-008) | Owner decision |
 | Q6 | On-device verification of the debug/release build (dev host has no emulator; CI builds the APK) | CI artifact + user's phone | Owner installs the artifact and confirms it launches |
+
+**Known issues and next backlog (T11.10).** The parked items in plan.md §21 (real-world rewards, trading/shared worlds, idle mechanics, local-only planner, real-money anything) stay parked.
+
+- **Device-only verification remains open:** T11.1 (TalkBack, real 130% font scale, rendered contrast), T11.2 (mid-range 60fps/memory/cold-start profile), T11.4 device visual checks, T11.8 (release APK/R8 QA), T11.9 (tag and GitHub Release publish), M3 native/Health/OEM acceptance (T8.1/2/4/6/7/8/10/11/12/13), T9.1/T9.3/T9.9, and T10.1/T10.3/T10.6. No Android SDK, emulator or device is attached to this host; no APK build or device claim is made.
+- **APK size (D-036):** the last pre-model release APK was ~132 MB, above the 80 MB target; the bundled 23 MB model has not been measured in a new APK. Measure the release artifact at T11.8 before publishing.
+- **Class-change producer (D-062):** the event entry point exists, but no system produces class changes yet.
+- **One-way export (D-080):** there is no import/restore path in v0.1.0; a future import needs a conflict and merge design.
+- **Local Hermes bytecode:** unavailable on this dev host (SIGILL); Android JS/Hermes compilation and release behavior must be verified in CI/device.
+- **Next backlog after device QA:** complete T11.8/T11.9 release QA and publish v0.1.0; then address the D-036 APK size (asset/model packaging), add a class-change producer if tuning calls for it, and only then evaluate the parked plan.md §21 items.
 
 ---
 
@@ -1393,9 +1416,45 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 8 | Native and integrations (M3) | code complete with device acceptance open (T8.3/T8.5/T8.9 checked; 564 tests + 29 host-Kotlin checks + 14-day sim green; clean prebuild/autolinking verified). T8.1/2/4/6–8/10–13 await Android SDK build and real device/OEM QA; no device verification claimed | 2026-12-18 |
 | 9 | Embeddings | code complete with device/size acceptance open (T9.2/T9.4–T9.8 checked; 610 tests / 74 suites + 14-day sim green; real-model host ORT check, clean prebuild, doctor 20/20 and hashed Android JS asset export green). T9.1 first-run files/APK budget, T9.3 Android ORT and T9.9 release/R8 await an Android SDK/device; no device verification claimed | 2026-12-18 |
 | 10 | Notifications and background | code complete with device acceptance open (T10.2/T10.4/T10.5 checked; 665 tests / 78 suites + 14-day sim green; clean prebuild and doctor 20/20 green). T10.1/T10.3/T10.6 await real Android cold/warm taps, WorkManager headless execution and reboot/clock/zone verification; no APK build or device verification claimed | 2026-12-22 |
-| 11 | Hardening and release (M4) | not started | |
+| 11 | Hardening and release (M4) | code/audit complete with device/release acceptance open (T11.3/T11.5/T11.6/T11.7/T11.10 checked; 725 tests / 85 suites + 14-day sim green; typecheck/lint/design/memory checks green; SDK patch versions aligned, clean prebuild and doctor 20/20 green). T11.1/T11.2/T11.4 device QA, T11.8 release APK QA and T11.9 tag/publish await an Android SDK/device; no APK build or device verification claimed | 2026-12-24 |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-24
+Worked on (task ids): T11.3, T11.5, T11.6, T11.7, T11.10 (checked); T11.1/T11.2/T11.4 static hardening only; T11.8/T11.9 open
+Done: Completed copy audit across UI strings (error/empty/notice
+  copy now states what happened and what to do; all-caps dev labels fixed;
+  design lint 0 errors). Hardened touch targets (48dp minimum, 56dp primary)
+  and settings/input/sheet/switch/chip accessibility across screens. Added
+  useScreenActive/useAppActive and ambientMotionActive gating so Background
+  and Core pause ambient Skia/Reanimated motion when unfocused, backgrounded
+  or reduced-motion is on, wired through every screen and covered by motion
+  tests. Added database integrity quick_check gate with typed
+  DatabaseCorruptionError, backup-before-delete recovery of DB + sidecars
+  into documents/db-backups/<timestamp>/ and guided confirm/retry BootError
+  UI. Added low-storage-safe export file writer/share fallback and
+  rollback-safe reset with confirmation (only ai_* settings retained;
+  export never reads secure store; explicitly one-way in v0.1.0). Added
+  edge-case tests for DST/zone travel/manual clock, process death mid-quest
+  and mid-close, and privacy audit tests for package filtering, key
+  header-only handling, log redaction and export isolation. Added
+  CHANGELOG.md v0.1.0, finalized docs/RELEASING.md (manual APK artifact via
+  workflow_dispatch; tag-triggered release.yml; no push-build claim), and
+  updated §5.2 file map, §22 known issues/next backlog and §23.3 audits.
+  Aligned Expo patch versions via expo install --fix and npm install;
+  doctor 20/20, clean prebuild, typecheck/lint/design/memory checks, 85 test
+  suites / 725 tests and 14-day simulation green.
+Decisions made (ids): D-080..D-083
+Problems / blockers:
+  - No Android SDK/emulator/device on host: TalkBack, real 130% font scale,
+    rendered contrast, mid-range performance/cold start, release APK/R8 QA,
+    tag publishing, and all M3/Phase 9/Phase 10 device acceptance remain
+    unverified. T11.1, T11.2, T11.4, T11.8 and T11.9 stay open.
+  - No APK was built or triggered (D-039); D-036 size remains unmeasured
+    with the bundled model.
+Next: owner Android device/CI release pass for T11.8, remaining device
+  gaps, then T11.9 tag v0.1.0 and publish.
+```
 ```
 Date: 2026-12-22
 Worked on (task ids): T10.1-T10.6 (Phase 10 code complete; device acceptance open)
@@ -1716,7 +1775,54 @@ Next: confirm APK artifact from CI, then T0.7/T0.10 sign-off, then Phase 1.
 
 
 ### 23.3 Design checklist results (T11.4) and audit notes (T11.7)
-*(Record per screen: pass or fail and fixes.)*
+
+#### Copy audit (T11.3)
+
+All shipped UI strings in `app/` and `src/features/` were extracted and reviewed against design.md §16: routes and settings screens, awakening content and question cards, notifications and big moments, Vault/Shop/Codex, Interrupt and Complete Day, Return, Plan reveal, and component labels/placeholders/accessibility labels. Fixes made:
+
+- Replaced generic failure copy ("Something broke.", raw `Error.message`) with state + next-step copy in boot, export, reset, provider, settings saves and quest/close-day paths.
+- Removed filler/generic System copy ("The System stirs." → "A sealed detail is ready.", "You" stat evidence, empty-state lines) and kept sentence case, short button labels and no exclamation marks.
+- Removed all-caps display labels from the dev-only gallery; currency/units remain lowercase (`xp`, `gold`, `keys`, `shards`, `min`).
+- Kept the 12-point copy rules in plan-authored nudge/persona validation and in the existing copy-scanning tests.
+
+`npm run check:design` reports 0 errors (remaining warnings are the documented opacity/ambient `withTiming` uses).
+
+#### Design checklist static review (T11.4)
+
+Static review checked checklist items 1, 3–9 and 12 in code for every route, plus token/copy scans. Items 2 (visual emptiness proportion), 10 (rendered contrast and true 130% system font scale), 11 (60fps/performance on a mid-range phone) and TalkBack traversal require a running Android device and remain pending, so T11.4 stays open.
+
+| Screen(s) | Focal point and static notes | Static result |
+|---|---|---|
+| Space (`app/(tabs)/index.tsx`) | Core and one primary action; 70%-empty layout intent; single ember accent; ambient motion gated by focus/foreground/reduced motion | pass |
+| Today (`app/(tabs)/today.tsx`) | Dungeon floors top-to-bottom, current floor bone, boss largest ember-container; no connectors/dividers; one action | pass |
+| Vault (`vault/index.tsx`, Gates/Codex/Shop views) | Pill switcher, Core/keys for Gates, codex grid + sheet, shop grid + purchase sheet; rarity uses shape+label, not color alone; no cards-in-cards | pass |
+| You (`you/index.tsx`) | Core + level/rank/streak summary; evidence lines state real data or "No events yet."; one accent | pass |
+| Settings and profile editors (`you/{settings,letter,goals,mode,persona,schedule,overrides,signals,provider,reset}.tsx`) | Grouped rows without dividers/icons; destructive reset requires typed confirmation; concrete error copy; 48dp+ rows and toggles; one-way export note | pass |
+| Awakening and questions (`awakening.tsx`, `awakening/scenes.tsx`, `QuestionCard/Host`) | One focal prompt/step at a time; large touch choices; question card never covers a running quest; sentence-case fixed content | pass |
+| Quest (`app/quest/[questId].tsx`) | Full-screen focus: back control, floor caption, hero numeral/timer, stakes/reward chips, one primary Start/Done action; Core fill shows elapsed time | pass |
+| Gate (`app/gate.tsx`) | Hold-to-open focal Core, rarity leak, skippable Moment reveal and duplicate dissolve; single accent and no fake state | pass |
+| Interrupt (`app/interrupt.tsx`) | Authored target and numeric consequences above primary Accept/Continue/Decline actions; expiry copy is explicit | pass |
+| Complete Day (`app/complete-day.tsx`) | Single closing focal point, gross rewards and actual stake loss separated, debrief input, concrete rollback/retry copy; no placeholder planning state | pass |
+| Return (`app/return.tsx`) | Missed-day facts and consequences lead to one Complete Day action; no filler | pass |
+| Plan reveal (`app/plan-reveal.tsx`) | One plan focus with immediate/morning wording; no reveal when no real plan exists | pass |
+| Boot error (`src/ui/BootError.tsx`) | Plain statement of startup failure vs damaged database; backup-and-reset confirmation and stage-specific retry copy | pass |
+| Dev gallery (`app/dev-gallery.tsx`) | `__DEV__`-only and unlinked; all-caps labels fixed; not a release surface | pass (dev only) |
+
+#### Edge-case evidence (T11.5)
+
+- `src/services/edgeCases.test.ts`: 04:00 app-day boundary, eastward zone travel flagging the unclosed local day without penalty, manual clock forward/backward and next-day boundary, no wrong-date close, process death mid-quest retaining timer/state and paying once, deadline expiry while dead, and mid-close rollback then retry paying exactly once.
+- `src/services/exportFile.test.ts`: low-storage refusal before write, ENOSPC mapping, write-failure mapping and share-unavailable fallback.
+- `src/data/db/integrity.test.ts`, `src/services/dbRecovery.test.ts`, `src/ui/__tests__/BootError.test.tsx`: quick_check/classification, backup-before-delete ordering, backup/delete failure stages, confirmation flow and retry after failed recovery.
+- `src/services/dataPortability.test.ts`: complete export without secrets, reset preservation of `ai_*` settings, memory/DB failure rollback and incomplete-rollback reporting.
+- These are host tests (Jest/Node SQLite + injected IO); no device reboot/storage/clock manual pass was performed.
+
+#### Security and privacy audit note (T11.7)
+
+- **Secret handling:** the AI API key is stored only through `ApiKeyStore` on `expo-secure-store` (never SQLite or memory files). `ChatProvider` sends it only in the `Authorization: Bearer` request header; request bodies contain model/messages/options only. Error paths and provider responses scrub the key via `redact()` before throwing. Settings reset preserves only `ai_*` settings (endpoint/model/kind), not the key.
+- **Log redaction:** `src/services/logger.ts` redacts secret-shaped values and sensitive keys before entries enter the in-memory ring; export text is already-redacted and the logger does not write to disk or network. `privacyAudit.test.ts` verifies a provider failure containing the key does not leak into the logged/exported text.
+- **No raw package names or app lists outbound:** usage enters `buildDigest` only as `{ category, minutes }` and only labels in `USAGE_CATEGORIES` are emitted; package-shaped/unknown values are dropped rather than serialized. The assembled user message and snapshot contain the filtered digest, never package names. Usage/health sections are included only when opted in; no raw app list is sent.
+- **Export isolation:** `exportUserData` reads SQLite tables and memory files only and never reads secure store; `privacyAudit.test.ts` spies on secure-store `get` and asserts it is never called and the serialized export contains neither the key nor `ai_api_key`.
+- **Verification boundary:** `src/ai/privacyAudit.test.ts` inspects assembled payloads and mocked fetch calls; no live third-party provider request or Android network capture was performed.
 
 ---
 

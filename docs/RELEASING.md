@@ -43,23 +43,57 @@ Repo → Settings → Secrets and variables → Actions → New repository secre
 
 Never commit the keystore or these values. `.gitignore` covers `*.keystore` / `*.jks`.
 
-## 3. Cut a release (automated)
+## 3. Build an APK without publishing (manual)
 
-Push a tag:
+`.github/workflows/build-apk.yml` is **manual only** (`workflow_dispatch`). Pushing
+to `main` runs verification in `ci.yml`; it does **not** build an APK.
+
+Start an artifact build from the Actions UI (**Build APK → Run workflow**) or:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+gh workflow run build-apk.yml
 ```
 
-`.github/workflows/release.yml` builds `assembleRelease`, then publishes a GitHub
-Release named after the tag with the APK attached and auto-generated notes.
-`ANDROID_VERSION_CODE` is set to the workflow run number, so every build is installable as an upgrade.
+The workflow runs `expo prebuild`, `:app:assembleRelease`, and uploads the APK as the
+`8motion-apk` artifact with 14-day retention. It does not create a GitHub Release.
 
-Or just push to `main`: `.github/workflows/build-apk.yml` builds the same APK on every push
-and stores it as a workflow artifact (14-day retention) without publishing a release.
+## 4. Cut a release
 
-## 4. Verify what you shipped
+1. **Run the host checks:**
+
+   ```bash
+   npm run verify
+   npm run simulate
+   npx expo-doctor
+   CI=1 npx expo prebuild --platform android --no-install --clean
+   ```
+
+2. **Complete release APK QA on an Android device** (see `agent.md` T11.8):
+   install the release build, confirm it launches, close/reopen, complete the
+   onboarding and a full day, exercise Gate/Vault/Shop, check notifications and
+   auto-run settings, and confirm R8 has not stripped required native/runtime paths.
+   Host checks do not replace device QA.
+
+3. **Confirm version and changelog:** bump `version` in `package.json` if needed and
+   update `CHANGELOG.md`. Commit the release state on `main`.
+
+4. **Tag and push:**
+
+   ```bash
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+   `.github/workflows/release.yml` triggers on `v*.*.*` tags, runs `assembleRelease`,
+   and publishes a GitHub Release named after the tag with the APK attached and
+   auto-generated notes. `ANDROID_VERSION_CODE` is set to the workflow run number,
+   so every release build has a greater `versionCode` than the previous one.
+
+5. **If the build fell back to debug signing:** the secrets were not picked up.
+   Do not publish a debug-signed APK as a release; add the secrets and re-run the tag
+   workflow after fixing them.
+
+## 5. Verify what you shipped
 
 ```bash
 # signed with the release key?
@@ -72,7 +106,7 @@ Expect the certificate subject you entered at `keytool` time. If it shows the AO
 certificate (`CN=Android Debug, O=Android, C=US`), the secrets were not picked up —
 the build fell back to debug signing.
 
-## 5. Local release build (optional)
+## 6. Local release build (optional)
 
 Requires the Android SDK and JDK 17:
 
@@ -85,8 +119,11 @@ npx expo prebuild -p android --clean
 cd android && ./gradlew :app:assembleRelease
 ```
 
-## 6. Versioning
+## 7. Versioning
 
 - `version` in `package.json` is the human-facing version (surfaced as `versionName`).
 - `ANDROID_VERSION_CODE` (CI run number) is the monotonically increasing `versionCode`.
-- Bump `package.json` version in the release commit; tag after it lands on `main`.
+- Bump `package.json` version and `CHANGELOG.md` in the release commit; tag after it
+  lands on `main`.
+- `CHANGELOG.md` is the curated summary; GitHub's release notes are auto-generated
+  from commits, so copy the changelog entry into the release description if desired.
