@@ -28,6 +28,7 @@ import {
 } from 'react-native-reanimated';
 
 import { colors } from '@/theme/colors';
+import { ambientMotionActive } from './useScreenActive';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface BackgroundProps extends ViewProps {
@@ -48,7 +49,7 @@ export function Background({ glow = 0.09, active = true, children, style, ...res
     return () => sub.remove();
   }, []);
 
-  const animate = active && appActive && !reduceMotion;
+  const animate = ambientMotionActive(active, appActive, reduceMotion);
 
   useEffect(() => {
     if (animate) {

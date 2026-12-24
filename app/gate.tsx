@@ -36,6 +36,7 @@ import { getDatabase } from '@/data/db/singleton';
 import { pullGate, gateStatus, type GatePullView } from '@/services/gates';
 import { useWalletStore } from '@/state/walletStore';
 import { ItemShape, rarityColor } from '@/features/vault/ItemShape';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 type Phase = 'idle' | 'holding' | 'leak' | 'reveal' | 'result';
 
@@ -51,6 +52,7 @@ const INTENSITY: Record<string, 'small' | 'medium' | 'large'> = {
 export default function GateScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const reduceMotion = useReducedMotion();
   const keys = useWalletStore((s) => s.balances.keys);
   const applyDeltas = useWalletStore((s) => s.applyDeltas);
@@ -103,12 +105,13 @@ export default function GateScreen() {
       pulled = pullGate(getDatabase());
     } catch (err) {
       setPhase('idle');
-      contract.value = withSpring(1, springConfig(springs.spatialDefault));
+      if (reduceMotion) contract.value = 1;
+      else contract.value = withSpring(1, springConfig(springs.spatialDefault));
       leak.value = 0;
       setError(
         err instanceof Error && err.message === 'insufficient_keys'
           ? 'Not enough keys. Complete quests to earn them.'
-          : 'The Gate is quiet right now.',
+          : 'The Gate could not open. Try again in a moment.',
       );
       return;
     }
@@ -130,19 +133,25 @@ export default function GateScreen() {
     if (phase !== 'idle' || !canPull || keys < 3) return;
     setError(null);
     setPhase('holding');
-    contract.value = withTiming(0.86, { duration: HOLD_MS });
-    leak.value = withTiming(0.12, { duration: HOLD_MS });
-    holdInterval.current = setInterval(() => haptics.select(), 150);
+    if (reduceMotion) {
+      contract.value = 0.94;
+      leak.value = 0.12;
+    } else {
+      contract.value = withTiming(0.86, { duration: HOLD_MS });
+      leak.value = withTiming(0.12, { duration: HOLD_MS });
+    }
+    holdInterval.current = setInterval(() => haptics.select(), reduceMotion ? 300 : 150);
     later(finishHold, HOLD_MS);
-  }, [canPull, contract, keys, later, leak, phase, finishHold]);
+  }, [canPull, contract, keys, later, leak, phase, finishHold, reduceMotion]);
 
   const cancelHold = useCallback(() => {
     if (phase !== 'holding') return;
     clearTimers();
     setPhase('idle');
-    contract.value = withSpring(1, springConfig(springs.spatialDefault));
+    if (reduceMotion) contract.value = 1;
+    else contract.value = withSpring(1, springConfig(springs.spatialDefault));
     leak.value = withTiming(0, { duration: 150 });
-  }, [clearTimers, contract, leak, phase]);
+  }, [clearTimers, contract, leak, phase, reduceMotion]);
 
   const coreStyle = useAnimatedStyle(() => ({ transform: [{ scale: contract.value }] }));
   const leakStyle = useAnimatedStyle(() => ({ opacity: leak.value }));
@@ -182,7 +191,7 @@ export default function GateScreen() {
   const revealing = phase === 'leak' || phase === 'reveal';
 
   return (
-    <Background glow={0.04} active={false}>
+    <Background glow={0.04} active={screenActive}>
       <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }]}>
         {revealing && (
           <Animated.View
@@ -194,7 +203,12 @@ export default function GateScreen() {
         {phase !== 'result' && (
           <View style={styles.centerStage}>
             <Animated.View style={coreStyle}>
-              <Core state="idle" size={190} />
+              <Core
+                state="idle"
+                size={190}
+                active={screenActive}
+                accessibilityLabel="The Gate"
+              />
             </Animated.View>
             <View style={styles.keyRow}>
               <KeyGlyph size={26} color={colors.text1} />
@@ -284,6 +298,7 @@ export default function GateScreen() {
               style={[styles.holdButton, (!canPull || keys < 3) && styles.holdDisabled]}
               accessibilityRole="button"
               accessibilityLabel="Press and hold to open the Gate"
+              accessibilityState={{ disabled: !canPull || keys < 3 }}
             >
               <Text variant="title" tone="ink">
                 {phase === 'holding' ? 'Keep holding' : 'Hold to open'}

@@ -50,6 +50,7 @@ import {
 } from '@/services/permissionAdapters';
 import { reconcileNotifications, setupNotificationChannels } from '@/services/notifications';
 import { syncAutoRunWorker } from '@/services/autoRunTask';
+import { logger } from '@/services/logger';
 import { BackButton, SceneScaffold, coreSizeFor } from './scaffold';
 
 export interface SceneProps {
@@ -874,7 +875,8 @@ export function FinalScene({ db, back }: SceneProps) {
       );
       setStatus('failed');
     } catch (err) {
-      setErrorDetail(err instanceof Error ? err.message : 'Something went wrong.');
+      logger.warn('awakening', 'plan finalization failed', { error: String(err) });
+      setErrorDetail('The plan did not save. Your answers are safe; try again.');
       setStatus('failed');
     } finally {
       running.current = false;

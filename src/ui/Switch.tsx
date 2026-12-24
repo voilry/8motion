@@ -16,6 +16,7 @@ import { radii } from '@/theme/radii';
 import { springs, springConfig } from '@/theme/motion';
 import { haptics } from './haptics';
 import { Text } from './Text';
+import { useReducedMotion } from './useReducedMotion';
 
 export interface SwitchProps {
   value: boolean;
@@ -25,11 +26,16 @@ export interface SwitchProps {
 }
 
 export function Switch({ value, onValueChange, accessibilityLabel, disabled }: SwitchProps) {
+  const reduceMotion = useReducedMotion();
   const thumb = useSharedValue(value ? 1 : 0);
 
   React.useEffect(() => {
-    thumb.value = withSpring(value ? 1 : 0, springConfig(springs.spatialDefault));
-  }, [value, thumb]);
+    thumb.value = reduceMotion
+      ? value
+        ? 1
+        : 0
+      : withSpring(value ? 1 : 0, springConfig(springs.spatialDefault));
+  }, [value, thumb, reduceMotion]);
 
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: thumb.value * 20 }],
@@ -71,6 +77,7 @@ export function Segmented<T extends string>({
   onChange,
   accessibilityLabel,
 }: SegmentedProps<T>) {
+  const reduceMotion = useReducedMotion();
   const [layouts, setLayouts] = useState<Record<string, LayoutRectangle>>({});
   const selected = layouts[value];
 
@@ -86,11 +93,14 @@ export function Segmented<T extends string>({
   const thumbX = useSharedValue(0);
   const thumbW = useSharedValue(0);
   React.useEffect(() => {
-    if (selected) {
-      thumbX.value = withSpring(selected.x, springConfig(springs.spatialFast));
-      thumbW.value = withSpring(selected.width, springConfig(springs.spatialFast));
-    }
-  }, [selected, thumbX, thumbW]);
+    if (!selected) return;
+    thumbX.value = reduceMotion
+      ? selected.x
+      : withSpring(selected.x, springConfig(springs.spatialFast));
+    thumbW.value = reduceMotion
+      ? selected.width
+      : withSpring(selected.width, springConfig(springs.spatialFast));
+  }, [selected, thumbX, thumbW, reduceMotion]);
 
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: thumbX.value }],
@@ -106,7 +116,8 @@ export function Segmented<T extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected: active, disabled: false }}
             onLayout={onLayout(option.value)}
             onPress={() => {
               if (!active) {
@@ -115,7 +126,6 @@ export function Segmented<T extends string>({
               }
             }}
             style={styles.segment}
-            hitSlop={4}
           >
             <Text variant="label" tone={active ? 'ink' : 'secondary'}>
               {option.label}
@@ -165,7 +175,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     paddingHorizontal: 16,
-    height: 40,
+    minHeight: 48,
     justifyContent: 'center',
     borderRadius: radii.full,
   },

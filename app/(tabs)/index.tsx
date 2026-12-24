@@ -27,11 +27,13 @@ import { usePlanToday } from '@/ui/usePlanToday';
 import { useDayStore } from '@/state/dayStore';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useProgressStore } from '@/state/progressStore';
+import { useScreenActive } from '@/ui/useScreenActive';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function SpaceScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const { board, loaded, dayCount, reload } = useDayBoard();
   const dayState = useDayStore((s) => s.state);
   const today = useDayStore((s) => s.today);
@@ -162,8 +164,24 @@ export default function SpaceScreen() {
             ? 'Plan my day'
             : null;
 
+  const coreLabel = closed
+    ? 'Resting'
+    : planning
+      ? 'The System is planning'
+      : overrideActive
+        ? 'The day is held'
+        : !loaded
+          ? 'The System'
+          : !board
+            ? 'No plan yet'
+            : done
+              ? 'The day is ready to close'
+              : activeQuest && minutesLeft != null
+                ? `Quest in progress, ${minutesLeft} ${minutesLeft === 1 ? 'minute' : 'minutes'} left`
+                : `The System, ${open.filter((q) => q.kind !== 'setup').length} floors today`;
+
   return (
-    <Background glow={0.09}>
+    <Background glow={0.09} active={screenActive}>
       <View style={[styles.safe, { paddingTop: insets.top }]}>
         <View style={styles.topBar}>
           <Text variant="caption" tone="quiet">
@@ -180,8 +198,9 @@ export default function SpaceScreen() {
               state={coreState}
               rank={rank as Rank}
               size={208}
+              active={screenActive}
               onPress={() => router.push('/(tabs)/today')}
-              accessibilityLabel="The System"
+              accessibilityLabel={coreLabel}
             />
           </View>
         </GestureDetector>

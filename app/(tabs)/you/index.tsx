@@ -28,6 +28,7 @@ import {
   type StatView,
   type TitleView,
 } from '@/services/you';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 const MODE_LABEL: Record<string, string> = {
   standard: 'Standard',
@@ -44,6 +45,7 @@ const PERSONA_LABEL: Record<string, string> = {
 export default function YouScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const screenActive = useScreenActive();
   const level = useProgressStore((s) => s.level);
   const rank = useProgressStore((s) => s.rank);
   const xpIntoLevel = useProgressStore((s) => s.xpIntoLevel);
@@ -69,14 +71,14 @@ export default function YouScreen() {
   const needed = xpToNext(level);
 
   return (
-    <Background glow={0.08} active={false}>
+    <Background glow={0.08} active={screenActive}>
       <ScrollView
         style={styles.safe}
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 110 }}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.hero}>
-          <Core state="idle" rank={rank as Rank} size={170} />
+          <Core state="idle" rank={rank as Rank} size={170} active={screenActive} />
           <View style={styles.rankRow}>
             <Text variant="displayL" tone="primary">
               {rank}
@@ -189,7 +191,9 @@ export default function YouScreen() {
               {selectedStat.description}
             </Text>
             <Text variant="label" tone="quiet">
-              Moved by: {selectedStat.evidence.length > 0 ? selectedStat.evidence.join(', ') : 'no events yet'}
+              {selectedStat.evidence.length > 0
+                ? `Moved by: ${selectedStat.evidence.join(', ')}`
+                : 'No events yet.'}
             </Text>
             <TrendLine points={selectedStat.trend} />
             <Text variant="caption" tone="quiet">

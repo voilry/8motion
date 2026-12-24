@@ -12,7 +12,8 @@ import { spacing } from '@/theme/spacing';
 import { radii } from '@/theme/radii';
 import { getDatabase } from '@/data/db/singleton';
 import { createExpoMemoryFs } from '@/services/memoryFs';
-import { resetProgress } from '@/services/dataPortability';
+import { resetProgress, ResetProgressError } from '@/services/dataPortability';
+import { logger } from '@/services/logger';
 import { hydrateFromDatabase } from '@/state/hydrate';
 import { haptics } from '@/ui/haptics';
 import { Input } from '@/ui/Input';
@@ -39,7 +40,16 @@ export default function ResetScreen() {
       haptics.bigMoment();
       router.replace('/awakening');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reset failed. Nothing was changed.');
+      logger.warn('reset', 'reset failed', { error: String(err) });
+      if (err instanceof ResetProgressError) {
+        setError(
+          err.rollbackComplete
+            ? 'Reset could not finish. Nothing was changed. Try again.'
+            : 'Reset could not finish and some files could not be restored. Restart the app.',
+        );
+      } else {
+        setError('Reset could not finish. Try again.');
+      }
       setBusy(false);
     }
   };

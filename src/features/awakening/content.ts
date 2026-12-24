@@ -61,13 +61,13 @@ export const MODE_OPTIONS: ModeOption[] = [
   },
   {
     value: 'no_mercy',
-    name: 'No Mercy',
+    name: 'No mercy',
     line: 'Misses cut deep and can drop a rank. Half done is the bar.',
   },
 ];
 
 export const MODE_LOCK_LINE =
-  'Hard and No Mercy lock for 7 days once chosen. Dropping down waits; going up is instant.';
+  'Hard and No mercy lock for 7 days once chosen. Dropping down waits; going up is instant.';
 
 export interface PersonaOption {
   value: 'default' | 'sarcastic' | 'cute';

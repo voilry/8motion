@@ -4,8 +4,6 @@
  */
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 
 import { getDatabase } from '@/data/db/singleton';
 import { createExpoMemoryFs } from '@/services/memoryFs';
@@ -15,6 +13,13 @@ import { activeOverride, type OverrideState } from '@/services/overrides';
 import { readProviderStatus, type AiProviderStatus } from '@/services/providerSettings';
 import { createExpoSecureStore } from '@/services/secureStore';
 import { exportUserData, exportFilename } from '@/services/dataPortability';
+import {
+  ExportFileError,
+  serializeExport,
+  writeAndShareExport,
+} from '@/services/exportFile';
+import { createExpoExportFileIo } from '@/services/exportFileExpo';
+import { logger } from '@/services/logger';
 import { useProgressStore } from '@/state/progressStore';
 import { Notice } from '@/ui/Notice';
 import { Group, Note, Row, SettingsScreen, ToggleRow } from '@/features/settings/SettingsKit';
@@ -116,22 +121,26 @@ export default function SettingsListScreen() {
     setExporting(true);
     try {
       const data = await exportUserData(db, fs);
-      const filename = exportFilename();
-      const file = new File(Paths.cache, filename);
-      if (file.exists) file.delete();
-      file.create({ intermediates: true, overwrite: true });
-      await file.write(JSON.stringify(data, null, 2));
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'application/json',
-          dialogTitle: 'Export data',
-        });
-        setNotice('Export ready to share. The AI key is never included.');
+      const contents = serializeExport(data);
+      const outcome = await writeAndShareExport(contents, exportFilename(), createExpoExportFileIo());
+      if (outcome.shared) {
+        setNotice('Export shared. This backup is one-way; the AI key is never included.');
       } else {
-        setNotice(`Sharing is unavailable. The file is saved as ${filename}.`);
+        setNotice(
+          `Sharing is unavailable. Saved as ${outcome.filename}. This backup is one-way.`,
+        );
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Export failed.');
+      logger.warn('export', 'export failed', { error: String(error) });
+      if (error instanceof ExportFileError) {
+        setNotice(
+          error.reason === 'storage'
+            ? 'Not enough storage to write the export. Free some space and try again.'
+            : 'Export did not write a file. Nothing was shared. Try again.',
+        );
+      } else {
+        setNotice('Export did not finish. Nothing was shared. Try again.');
+      }
     } finally {
       setExporting(false);
     }
@@ -218,7 +227,9 @@ export default function SettingsListScreen() {
           onPress={exporting ? undefined : onExport}
           disabled={exporting}
         />
-        <Note>Export is a JSON file of your tables and memory. The AI key is never included.</Note>
+        <Note>
+          Export is a one-way JSON backup of your tables and memory. The AI key is never included.
+        </Note>
         <Row label="Reset progress" destructive onPress={() => router.push('/(tabs)/you/reset')} />
       </Group>
     </SettingsScreen>

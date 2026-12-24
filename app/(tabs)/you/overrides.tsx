@@ -23,6 +23,7 @@ import { Notice } from '@/ui/Notice';
 import { Text } from '@/ui/Text';
 import { Group, Note, SelectRow, SettingsScreen } from '@/features/settings/SettingsKit';
 import { syncSystemEyes } from '@/services/nativeWatch';
+import { logger } from '@/services/logger';
 
 const KIND_LABEL: Record<OverrideKind, string> = {
   sick: 'Sick',
@@ -67,7 +68,8 @@ export default function OverridesScreen() {
       setNotice(`${KIND_LABEL[kind]} override is on.`);
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not set the override.');
+      logger.warn('overrides', 'set failed', { error: String(err) });
+      setError('Could not set the override. Check the date, then try again.');
     }
   };
 

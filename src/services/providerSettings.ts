@@ -7,7 +7,7 @@
 import type { SqlDatabase } from '../data/db/driver';
 import { SettingsRepo } from '../data/repositories/settings';
 import { ApiKeyStore, type SecureStore } from './secureStore';
-import { testConnection } from '../ai/provider/client';
+import { testConnection, type ProviderTestErrorCode } from '../ai/provider/client';
 
 export type AiProviderKind = 'mock' | 'live';
 
@@ -32,6 +32,7 @@ export interface ProviderTestResult {
   latencyMs?: number;
   model?: string;
   error?: string;
+  errorCode?: ProviderTestErrorCode;
 }
 
 export async function readProviderStatus(
@@ -91,10 +92,14 @@ export async function testProviderConnection(
   const baseUrl = config.baseUrl.trim();
   const model = config.model.trim();
   if (!isValidBaseUrl(baseUrl))
-    return { ok: false, error: 'Base URL must start with http:// or https://.' };
-  if (!model) return { ok: false, error: 'Model name is required.' };
+    return {
+      ok: false,
+      error: 'Base URL must start with http:// or https://.',
+      errorCode: 'bad_request',
+    };
+  if (!model) return { ok: false, error: 'Model name is required.', errorCode: 'bad_request' };
   const key = await new ApiKeyStore(store).get();
-  if (!key) return { ok: false, error: 'No API key stored.' };
+  if (!key) return { ok: false, error: 'No API key stored.', errorCode: 'auth' };
   return testConnection({ baseUrl, model, apiKey: key });
 }
 

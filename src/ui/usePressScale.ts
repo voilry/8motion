@@ -11,19 +11,21 @@ import {
 } from 'react-native-reanimated';
 
 import { springs, springConfig } from '@/theme/motion';
+import { useReducedMotion } from './useReducedMotion';
 
 export function usePressScale(enabled = true) {
+  const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
   const onPressIn = useCallback(() => {
-    if (!enabled) return;
+    if (!enabled || reduceMotion) return;
     scale.value = withSpring(0.96, springConfig(springs.spatialFast));
-  }, [enabled, scale]);
+  }, [enabled, reduceMotion, scale]);
 
   const onPressOut = useCallback(() => {
-    if (!enabled) return;
+    if (!enabled || reduceMotion) return;
     scale.value = withSpring(1, springConfig(springs.spatialFast));
-  }, [enabled, scale]);
+  }, [enabled, reduceMotion, scale]);
 
   const animatedStyle: AnimatedStyle<{ transform: { scale: number }[] }> = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],

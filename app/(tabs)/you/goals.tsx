@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { spacing } from '@/theme/spacing';
 import { createExpoMemoryFs } from '@/services/memoryFs';
 import { readGoals, writeGoals } from '@/services/profile';
+import { logger } from '@/services/logger';
 import { Button } from '@/ui/Button';
 import { Input } from '@/ui/Input';
 import { Notice } from '@/ui/Notice';
@@ -46,7 +47,8 @@ export default function GoalsScreen() {
       setSecond(saved[1] ?? '');
       setNotice(saved.length === 0 ? 'Goals cleared.' : 'Saved.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not save goals.');
+      logger.warn('goals', 'save failed', { error: String(error) });
+      setNotice('Could not save goals. Try again.');
     } finally {
       setSaving(false);
     }

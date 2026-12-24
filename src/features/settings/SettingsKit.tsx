@@ -1,7 +1,7 @@
 /**
  * Settings kit — shared pieces for the settings screens.
  * Plain grouped lists: rows are labels and values, groups are separated
- * by space, never by dividers. No icons, touch targets stay >= 44.
+ * by space, never by dividers. No icons, touch targets stay >= 48.
  */
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -14,12 +14,14 @@ import { spacing } from '@/theme/spacing';
 import { Background } from '@/ui/Background';
 import { Text } from '@/ui/Text';
 import { Switch } from '@/ui/Switch';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 export function SettingsScreen({ title, children }: { title: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const active = useScreenActive();
   return (
-    <Background glow={0.05} active={false}>
+    <Background glow={0.05} active={active}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{
@@ -34,6 +36,7 @@ export function SettingsScreen({ title, children }: { title: string; children: R
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Back"
+            accessibilityState={{ disabled: false }}
             style={styles.back}
           >
             <Text variant="label" tone="secondary">
@@ -63,7 +66,7 @@ export function Group({
   return (
     <View style={styles.group}>
       {label ? (
-        <Text variant="caption" tone="quiet" style={styles.groupLabel}>
+        <Text variant="caption" tone="secondary" style={styles.groupLabel}>
           {label}
         </Text>
       ) : null}
@@ -78,7 +81,7 @@ export function Group({
 
 export function Note({ children }: { children: React.ReactNode }) {
   return (
-    <Text variant="caption" tone="quiet" style={styles.note}>
+    <Text variant="caption" tone="secondary" style={styles.note}>
       {children}
     </Text>
   );
@@ -99,7 +102,7 @@ export function Row({ label, value, onPress, destructive, disabled }: RowProps) 
         {label}
       </Text>
       {value ? (
-        <Text variant="body" tone="quiet" numberOfLines={1} style={styles.value}>
+        <Text variant="body" tone="secondary" numberOfLines={1} style={styles.value}>
           {value}
         </Text>
       ) : null}
@@ -110,6 +113,7 @@ export function Row({ label, value, onPress, destructive, disabled }: RowProps) 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -129,6 +133,7 @@ export interface SelectRowProps {
   selected: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
+  disabled?: boolean;
 }
 
 export function SelectRow({
@@ -137,17 +142,20 @@ export function SelectRow({
   selected,
   onPress,
   accessibilityLabel,
+  disabled,
 }: SelectRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled: !!disabled }}
       accessibilityLabel={accessibilityLabel ?? label}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
         selected && styles.rowSelected,
         pressed && !selected && styles.rowPressed,
+        disabled && styles.rowDisabled,
       ]}
     >
       <View style={styles.rowInner}>
@@ -156,7 +164,7 @@ export function SelectRow({
             {label}
           </Text>
           {description ? (
-            <Text variant="caption" tone={selected ? 'ink' : 'quiet'}>
+            <Text variant="caption" tone={selected ? 'ink' : 'secondary'}>
               {description}
             </Text>
           ) : null}
@@ -187,7 +195,7 @@ export function ToggleRow({ label, caption, value, onValueChange, disabled }: To
           {label}
         </Text>
         {caption ? (
-          <Text variant="caption" tone="quiet" style={styles.toggleCaption}>
+          <Text variant="caption" tone="secondary" style={styles.toggleCaption}>
             {caption}
           </Text>
         ) : null}
@@ -213,7 +221,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   back: {
-    minHeight: 44,
+    minHeight: 48,
+    minWidth: 48,
     justifyContent: 'center',
     alignSelf: 'flex-start',
     paddingRight: spacing.base,

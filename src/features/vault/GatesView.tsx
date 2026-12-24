@@ -21,10 +21,12 @@ import { getDatabase } from '@/data/db/singleton';
 import { gateOdds, gateStatus, activeSet } from '@/services/gates';
 import { useWalletStore } from '@/state/walletStore';
 import { useProgressStore } from '@/state/progressStore';
+import { useScreenActive } from '@/ui/useScreenActive';
 import { rarityColor } from './ItemShape';
 
 export function GatesView() {
   const router = useRouter();
+  const screenActive = useScreenActive();
   const keys = useWalletStore((s) => s.balances.keys);
   const shards = useWalletStore((s) => s.balances.shards);
   const rank = useProgressStore((s) => s.rank);
@@ -45,7 +47,7 @@ export function GatesView() {
   return (
     <View style={styles.wrap}>
       <View style={styles.coreWrap}>
-        <Core state="idle" rank={rank as Rank} size={170} />
+        <Core state="idle" rank={rank as Rank} size={170} active={screenActive} />
       </View>
       {setName ? (
         <Text variant="label" tone="quiet" style={styles.center}>

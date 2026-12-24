@@ -21,6 +21,21 @@ export interface ResetSummary {
   memoryFilesDeleted: number;
 }
 
+export type ResetFailureStage = 'memory' | 'database' | 'rollback';
+
+/** Reset failed; `rollbackComplete` says whether original memory was restored. */
+export class ResetProgressError extends Error {
+  readonly stage: ResetFailureStage;
+  readonly rollbackComplete: boolean;
+
+  constructor(stage: ResetFailureStage, rollbackComplete: boolean, message: string) {
+    super(message);
+    this.name = 'ResetProgressError';
+    this.stage = stage;
+    this.rollbackComplete = rollbackComplete;
+  }
+}
+
 const USER_MEMORY_ROOTS = ['user', 'world', 'scratch', 'quests', 'ops'] as const;
 const PRESERVE_SETTING_PREFIXES = ['ai_'] as const;
 
@@ -58,45 +73,97 @@ export function exportFilename(now: Date = new Date()): string {
   return `8motion-export-${stamp}.json`;
 }
 
-async function deleteMemoryTree(fs: MemoryFs, root: string): Promise<number> {
-  let deleted = 0;
-  for (const path of await fs.listRecursive(root)) {
-    await fs.remove(path);
-    deleted += 1;
+async function snapshotUserMemory(fs: MemoryFs): Promise<Record<string, string>> {
+  const snapshot: Record<string, string> = {};
+  for (const root of USER_MEMORY_ROOTS) {
+    for (const path of await fs.listRecursive(root)) {
+      snapshot[path] = await fs.read(path);
+    }
   }
-  return deleted;
+  return snapshot;
+}
+
+/** Restore a snapshot; returns true only when every file was written back. */
+async function restoreUserMemory(
+  fs: MemoryFs,
+  snapshot: Record<string, string>,
+): Promise<boolean> {
+  let complete = true;
+  for (const [path, content] of Object.entries(snapshot)) {
+    try {
+      await fs.write(path, content);
+    } catch {
+      complete = false;
+    }
+  }
+  return complete;
 }
 
 export async function resetProgress(db: SqlDatabase, fs: MemoryFs): Promise<ResetSummary> {
-  // Remove mutable memory first. If this fails, leave SQLite untouched so the
-  // user's data remains coherent and recoverable.
-  let memoryFilesDeleted = 0;
-  for (const root of USER_MEMORY_ROOTS) {
-    memoryFilesDeleted += await deleteMemoryTree(fs, root);
+  // Snapshot before touching anything: memory files are removed outside the
+  // SQLite transaction, so a DB or file failure must be able to put them back.
+  let snapshot: Record<string, string>;
+  try {
+    snapshot = await snapshotUserMemory(fs);
+  } catch {
+    throw new ResetProgressError(
+      'memory',
+      true,
+      'Could not read saved memory. Nothing was reset. Try again.',
+    );
   }
 
-  const tables = db.all<{ name: string }>(
-    `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
-  );
-  db.exec('PRAGMA foreign_keys = OFF');
+  let memoryFilesDeleted = 0;
   try {
-    withTransaction(db, () => {
-      for (const { name } of tables) {
-        if (name === 'settings') continue;
-        const quoted = `"${name.replace(/"/g, '""')}"`;
-        db.run(`DELETE FROM ${quoted}`);
-      }
-      // Keep only provider endpoint/model/provider flags. Keys never live here.
-      db.run(
-        `DELETE FROM settings WHERE NOT (${PRESERVE_SETTING_PREFIXES.map(() => `key LIKE ? ESCAPE '\\'`).join(' OR ')})`,
-        PRESERVE_SETTING_PREFIXES.map((prefix) => `${prefix.replace(/_/g, '\\_')}%`),
-      );
-      // Fresh progress/gate singletons, matching migration 001.
-      db.run('INSERT INTO progress (id, updated_at) VALUES (1, ?)', [Date.now()]);
-      db.run('INSERT INTO gate_state (id) VALUES (1)');
-    });
-  } finally {
-    db.exec('PRAGMA foreign_keys = ON');
+    for (const path of Object.keys(snapshot)) {
+      await fs.remove(path);
+      memoryFilesDeleted += 1;
+    }
+  } catch {
+    const restored = await restoreUserMemory(fs, snapshot);
+    throw new ResetProgressError(
+      'memory',
+      restored,
+      restored
+        ? 'Could not clear saved memory. Progress was not reset. Try again.'
+        : 'Could not clear saved memory or restore it. Restart the app.',
+    );
+  }
+
+  let tables: { name: string }[] = [];
+  try {
+    tables = db.all<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
+    );
+    db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      withTransaction(db, () => {
+        for (const { name } of tables) {
+          if (name === 'settings') continue;
+          const quoted = `"${name.replace(/"/g, '""')}"`;
+          db.run(`DELETE FROM ${quoted}`);
+        }
+        // Keep only provider endpoint/model/provider flags. Keys never live here.
+        db.run(
+          `DELETE FROM settings WHERE NOT (${PRESERVE_SETTING_PREFIXES.map(() => `key LIKE ? ESCAPE '\\'`).join(' OR ')})`,
+          PRESERVE_SETTING_PREFIXES.map((prefix) => `${prefix.replace(/_/g, '\\_')}%`),
+        );
+        // Fresh progress/gate singletons, matching migration 001.
+        db.run('INSERT INTO progress (id, updated_at) VALUES (1, ?)', [Date.now()]);
+        db.run('INSERT INTO gate_state (id) VALUES (1)');
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON');
+    }
+  } catch {
+    const restored = await restoreUserMemory(fs, snapshot);
+    throw new ResetProgressError(
+      'database',
+      restored,
+      restored
+        ? 'Could not reset progress. Nothing was changed. Try again.'
+        : 'Could not reset progress or restore saved memory. Restart the app.',
+    );
   }
 
   // MAP.md may reference deleted memory files; regenerate it when possible.

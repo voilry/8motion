@@ -25,6 +25,7 @@ import { reconcileNotifications } from '@/services/notifications';
 import { addLocalDays, appDayOf } from '@/engine/clock';
 import { hydrateFromDatabase } from '@/state/hydrate';
 import { useProgressStore } from '@/state/progressStore';
+import { useScreenActive } from '@/ui/useScreenActive';
 import { setting } from '@/state/settingsStore';
 import { logger } from '@/services/logger';
 
@@ -35,6 +36,7 @@ function isLocalDate(value: unknown): value is string {
 export default function PlanRevealScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const params = useLocalSearchParams<{ date?: string }>();
   const rank = useProgressStore((s) => s.rank);
 
@@ -81,12 +83,18 @@ export default function PlanRevealScreen() {
   };
 
   return (
-    <Background glow={0.08}>
+    <Background glow={0.08} active={screenActive}>
       <View
         style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.lg }]}
       >
         <View style={styles.center}>
-          <Core state="dayReady" rank={rank as Rank} size={220} accessibilityLabel="The plan" />
+          <Core
+            state="dayReady"
+            rank={rank as Rank}
+            size={220}
+            active={screenActive}
+            accessibilityLabel={plan ? 'The plan is ready' : 'No plan for this day'}
+          />
 
           {plan ? (
             <View style={styles.text}>

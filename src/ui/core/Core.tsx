@@ -32,6 +32,7 @@ import { colors } from '@/theme/colors';
 import { springs, springConfig } from '@/theme/motion';
 import { RANK_FORM, coreOutline, type CoreFormId, type Rank } from './forms';
 import { liquidBody } from './liquid';
+import { ambientMotionActive, useAppActive } from '../useScreenActive';
 import { useReducedMotion } from '../useReducedMotion';
 
 export type CoreState =
@@ -53,6 +54,8 @@ export interface CoreProps {
   onPress?: () => void;
   onLongPress?: () => void;
   accessibilityLabel?: string;
+  /** Set false when the screen is not focused; animation pauses. */
+  active?: boolean;
 }
 
 const STATE_CONFIG: Record<
@@ -86,8 +89,11 @@ export function Core({
   onPress,
   onLongPress,
   accessibilityLabel,
+  active = true,
 }: CoreProps) {
   const reduceMotion = useReducedMotion();
+  const appActive = useAppActive();
+  const animate = ambientMotionActive(active, appActive, reduceMotion);
   const R = size * 0.36;
   const cfg = STATE_CONFIG[state];
 
@@ -110,9 +116,13 @@ export function Core({
 
   useLayoutEffect(() => {
     if (morph.value === 0) {
-      morph.value = withSpring(1, springConfig(springs.spatialSlow));
+      if (!animate) {
+        morph.value = 1;
+      } else {
+        morph.value = withSpring(1, springConfig(springs.spatialSlow));
+      }
     }
-  }, [forms, morph]);
+  }, [animate, forms, morph]);
 
   // Outlines are plain point arrays read by the worklet below; recomputed only
   // when a form actually changes.
@@ -136,7 +146,7 @@ export function Core({
   const breath = useSharedValue(1);
   useEffect(() => {
     cancelAnimation(breath);
-    if (reduceMotion || cfg.breathAmp === 0) {
+    if (!animate || cfg.breathAmp === 0) {
       breath.value = 1;
       return;
     }
@@ -146,7 +156,7 @@ export function Core({
       true,
     );
     return () => cancelAnimation(breath);
-  }, [cfg.breathAmp, cfg.breathMs, reduceMotion, breath]);
+  }, [animate, cfg.breathAmp, cfg.breathMs, breath]);
 
   // Press squash
   const press = useSharedValue(1);
@@ -157,14 +167,24 @@ export function Core({
   const fillSv = useSharedValue(fill);
   const wavePhase = useSharedValue(0);
   useEffect(() => {
-    fillSv.value = withTiming(Math.min(1, Math.max(0, fill)), { duration: 600 });
-  }, [fill, fillSv]);
+    const target = Math.min(1, Math.max(0, fill));
+    if (!animate) {
+      cancelAnimation(fillSv);
+      fillSv.value = target;
+      return;
+    }
+    fillSv.value = withTiming(target, { duration: 600 });
+  }, [animate, fill, fillSv]);
   useEffect(() => {
-    if (state !== 'quest' || reduceMotion) return;
+    cancelAnimation(wavePhase);
+    if (state !== 'quest' || !animate) {
+      wavePhase.value = 0;
+      return;
+    }
     wavePhase.value = 0;
     wavePhase.value = withRepeat(withTiming(Math.PI * 2, { duration: 2600, easing: Easing.linear }), -1, false);
     return () => cancelAnimation(wavePhase);
-  }, [state, reduceMotion, wavePhase]);
+  }, [animate, state, wavePhase]);
 
   const liquid = useDerivedValue(() => {
     const pts = liquidBody({ radius: R, fill: fillSv.value, phase: wavePhase.value });
@@ -175,7 +195,7 @@ export function Core({
   const glowPhase = useSharedValue(0.5);
   useEffect(() => {
     cancelAnimation(glowPhase);
-    if (cfg.pulse && !reduceMotion) {
+    if (cfg.pulse && animate) {
       glowPhase.value = withRepeat(
         withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) }),
         -1,
@@ -185,7 +205,7 @@ export function Core({
       glowPhase.value = 0.5;
     }
     return () => cancelAnimation(glowPhase);
-  }, [cfg.pulse, reduceMotion, glowPhase]);
+  }, [animate, cfg.pulse, glowPhase]);
 
   const glowOpacity = useDerivedValue(() =>
     cfg.pulse ? cfg.glow * (0.45 + 1.1 * glowPhase.value) : cfg.glow,
@@ -199,15 +219,18 @@ export function Core({
       onPress={onPress}
       onLongPress={onLongPress}
       onPressIn={() => {
-        if (!reduceMotion) {
+        if (animate) {
           press.value = withSpring(0.96, springConfig(springs.spatialFast));
         }
       }}
       onPressOut={() => {
-        press.value = withSpring(1, springConfig(springs.spatialFast));
+        if (animate) {
+          press.value = withSpring(1, springConfig(springs.spatialFast));
+        }
       }}
       accessibilityRole={onPress ? 'button' : 'image'}
       accessibilityLabel={accessibilityLabel ?? A11Y_LABEL[state]}
+      accessibilityState={onPress ? { disabled: false } : undefined}
       style={styles.wrap}
     >
       <Canvas style={{ width: size, height: size }}>

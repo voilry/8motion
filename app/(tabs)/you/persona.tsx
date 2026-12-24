@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 
 import { getDatabase } from '@/data/db/singleton';
 import { changePersona } from '@/services/appSettings';
+import { logger } from '@/services/logger';
 import { useProgressStore } from '@/state/progressStore';
 import type { Persona } from '@/engine/types';
 import { Notice } from '@/ui/Notice';
@@ -41,7 +42,8 @@ export default function PersonaScreen() {
       setProgress(progress);
       setNotice('Noted. From the next plan.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not change persona.');
+      logger.warn('persona', 'change failed', { error: String(error) });
+      setNotice('Could not change persona. Try again.');
     }
   };
 

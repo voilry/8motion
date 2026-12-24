@@ -24,7 +24,7 @@ export function usePlanToday(onPlanned?: () => void) {
       const db = getDatabase();
       const result = await ensureTodayPlan(db, today, now);
       if (result.status === 'failed' || !result.planId) {
-        setNotice('Planning failed. Try again in a moment.');
+        setNotice('The day was not planned. Try again in a moment.');
         return false;
       }
       hydrateFromDatabase(db, now);
@@ -33,12 +33,12 @@ export function usePlanToday(onPlanned?: () => void) {
         logger.warn('planning', 'notification reconciliation failed', { error: String(error) });
       });
       if (result.status === 'fallback') {
-        setNotice('The System planned with what it had.');
+        setNotice('The live provider was not ready, so the day was planned locally.');
       }
       onPlanned?.();
       return true;
     } catch {
-      setNotice('Planning failed. Try again in a moment.');
+      setNotice('The day was not planned. Try again in a moment.');
       return false;
     } finally {
       setPlanning(false);

@@ -36,6 +36,7 @@ import { Core } from '@/ui/core/Core';
 import { colors } from '@/theme/colors';
 import { radii } from '@/theme/radii';
 import { spacing } from '@/theme/spacing';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 const CORE_STATES = [
   'idle',
@@ -58,7 +59,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <View style={styles.section}>
       <Text variant="label" tone="quiet">
-        {title.toUpperCase()}
+        {title}
       </Text>
       <View style={styles.sectionBody}>{children}</View>
     </View>
@@ -66,6 +67,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Gallery() {
+  const screenActive = useScreenActive();
   const [switchOn, setSwitchOn] = useState(true);
   const [segment, setSegment] = useState<'standard' | 'hard'>('standard');
   const [input, setInput] = useState('');
@@ -87,7 +89,7 @@ function Gallery() {
 
         <Section title="Background (clipped preview)">
           <View style={styles.frame}>
-            <Background />
+            <Background active={false} />
           </View>
         </Section>
 
@@ -95,7 +97,7 @@ function Gallery() {
           <View style={styles.wrapRow}>
             {CORE_STATES.map((state) => (
               <View key={state} style={styles.cell}>
-                <Core state={state} size={84} fill={state === 'quest' ? 0.62 : 0} />
+                <Core state={state} size={84} fill={state === 'quest' ? 0.62 : 0} active={screenActive} />
                 <Text variant="caption" tone="secondary">
                   {state}
                 </Text>
@@ -108,7 +110,7 @@ function Gallery() {
           <View style={styles.wrapRow}>
             {RANKS.map((rank) => (
               <View key={rank} style={styles.cell}>
-                <Core state="idle" rank={rank} size={84} />
+                <Core state="idle" rank={rank} size={84} active={screenActive} />
                 <Text variant="caption" tone="secondary">
                   rank {rank}
                 </Text>
@@ -185,7 +187,7 @@ function Gallery() {
           <Text variant="bodyL">Body large. The System speaks in short, plain sentences.</Text>
           <Text variant="body">Body. One focal point, generous space, no borders anywhere.</Text>
           <Text variant="label" tone="secondary">
-            LABEL — SENTENCE CASE
+            Label — sentence case
           </Text>
           <Text variant="caption" tone="quiet">
             Caption quiet

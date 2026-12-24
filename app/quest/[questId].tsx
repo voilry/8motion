@@ -35,6 +35,7 @@ import { logger } from '@/services/logger';
 import { questReward, questStake } from '@/engine/economy/progression';
 import { useProgressStore } from '@/state/progressStore';
 import { verifyQuestHealth } from '@/services/healthConnect';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 interface StoredReply {
   line: string | null;
@@ -65,6 +66,7 @@ export default function QuestScreen() {
   const { questId } = useLocalSearchParams<{ questId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const streak = useProgressStore((s) => s.streak);
   const rank = useProgressStore((s) => s.rank);
 
@@ -208,7 +210,7 @@ export default function QuestScreen() {
   const onPrimary = running ? onDone : onStart;
 
   return (
-    <Background glow={isBoss ? 0.12 : 0.08}>
+    <Background glow={isBoss ? 0.12 : 0.08} active={screenActive}>
       <View style={[styles.safe, { paddingTop: insets.top }]}>
         {/* Top bar */}
         <View style={styles.topBar}>
@@ -248,6 +250,8 @@ export default function QuestScreen() {
                     rank={rank as Rank}
                     fill={fraction ?? 0}
                     size={240}
+                    active={screenActive}
+                    accessibilityLabel={`Quest in progress${remaining != null ? `, ${Math.max(0, Math.ceil(remaining / 60_000))} minutes left` : ''}`}
                   />
                 </View>
               ) : null}

@@ -27,10 +27,12 @@ import {
 import { usePlanToday } from '@/ui/usePlanToday';
 import { Notice } from '@/ui/Notice';
 import { useDayStore } from '@/state/dayStore';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 export default function TodayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const { board, loaded, reload } = useDayBoard();
   const { planning, notice, clearNotice, plan } = usePlanToday(reload);
   const dayState = useDayStore((s) => s.state);
@@ -58,7 +60,7 @@ export default function TodayScreen() {
   };
 
   return (
-    <Background glow={0.07}>
+    <Background glow={0.07} active={screenActive}>
       <View style={[styles.safe, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <View style={styles.headerText}>
@@ -82,9 +84,10 @@ export default function TodayScreen() {
           {!done && board ? (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Close day"
               onPress={() => router.push('/complete-day')}
-              hitSlop={12}
-              style={styles.closeDay}
+              hitSlop={8}
+              style={({ pressed }) => [styles.closeDay, pressed && styles.closeDayPressed]}
             >
               <Text variant="label" tone="secondary">
                 Close day
@@ -174,9 +177,14 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   closeDay: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
     marginTop: spacing.xs,
+  },
+  closeDayPressed: {
+    opacity: 0.6,
   },
   list: {
     paddingHorizontal: spacing.lg,

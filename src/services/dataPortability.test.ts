@@ -57,3 +57,97 @@ describe('data portability', () => {
     });
   });
 });
+
+describe('reset rollback on failure', () => {
+  it('restores deleted memory files when removing a later file fails', async () => {
+    const fs = createInMemoryFs();
+    await fs.write('user/letter.md', 'keep me');
+    await fs.write('world/stats.md', 'stats');
+    await fs.write('scratch/notes.md', 'notes');
+
+    let removed = 0;
+    const failingFs = {
+      ...fs,
+      async remove(path: string) {
+        removed += 1;
+        if (removed === 2) throw new Error('storage read-only');
+        await fs.remove(path);
+      },
+    };
+
+    await expect(resetProgress(freshTestDb(), failingFs)).rejects.toMatchObject({
+      name: 'ResetProgressError',
+      stage: 'memory',
+      rollbackComplete: true,
+    });
+    expect(await fs.read('user/letter.md')).toBe('keep me');
+    expect(await fs.read('world/stats.md')).toBe('stats');
+    expect(await fs.read('scratch/notes.md')).toBe('notes');
+  });
+
+  it('restores memory files when the database transaction fails', async () => {
+    const fs = createInMemoryFs();
+    await fs.write('user/letter.md', 'keep me');
+    const execCalls: string[] = [];
+    const failingDb = {
+      all: () => [{ name: 'plans' }, { name: 'settings' }],
+      exec: (sql: string) => {
+        execCalls.push(sql);
+      },
+      run: () => {
+        throw new Error('disk full');
+      },
+      first: () => undefined,
+      close: () => undefined,
+    };
+
+    await expect(resetProgress(failingDb as never, fs)).rejects.toMatchObject({
+      name: 'ResetProgressError',
+      stage: 'database',
+      rollbackComplete: true,
+    });
+    expect(await fs.read('user/letter.md')).toBe('keep me');
+    expect(execCalls).toContain('BEGIN');
+    expect(execCalls).toContain('ROLLBACK');
+  });
+
+  it('reports an incomplete rollback when memory cannot be restored', async () => {
+    const fs = createInMemoryFs();
+    await fs.write('user/letter.md', 'keep me');
+    const failingFs = {
+      ...fs,
+      async remove() {
+        throw new Error('remove failed');
+      },
+      async write() {
+        throw new Error('write failed');
+      },
+    };
+
+    await expect(resetProgress(freshTestDb(), failingFs)).rejects.toMatchObject({
+      name: 'ResetProgressError',
+      stage: 'memory',
+      rollbackComplete: false,
+    });
+  });
+
+  it('leaves data untouched when the memory snapshot cannot be read', async () => {
+    const db = freshTestDb();
+    new PlansRepo(db).insertCompiled(plan, compiled);
+    const fs = createInMemoryFs();
+    await fs.write('user/letter.md', 'keep me');
+    const unreadableFs = {
+      ...fs,
+      async read() {
+        throw new Error('unreadable');
+      },
+    };
+
+    await expect(resetProgress(db, unreadableFs)).rejects.toMatchObject({
+      stage: 'memory',
+      rollbackComplete: true,
+    });
+    expect(new PlansRepo(db).latest()).toBeDefined();
+    expect(await fs.exists('user/letter.md')).toBe(true);
+  });
+});

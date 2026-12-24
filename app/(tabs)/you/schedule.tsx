@@ -11,6 +11,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { getDatabase } from '@/data/db/singleton';
 import { readSchedule, writeSchedule, type ScheduleSettings } from '@/services/appSettings';
+import { logger } from '@/services/logger';
 import { reconcileNotifications } from '@/services/notifications';
 import { syncAutoRunWorker } from '@/services/autoRunTask';
 import { getWatchBridge } from '@/services/nativeWatch';
@@ -83,7 +84,8 @@ export default function ScheduleScreen() {
       void syncAutoRunWorker(db).catch(() => undefined);
       void reconcileNotifications(db).catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the schedule.');
+      logger.warn('schedule', 'save failed', { error: String(err) });
+      setError('Could not save the schedule. Check the times, then try again.');
     } finally {
       setSaving(false);
     }

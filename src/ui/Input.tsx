@@ -24,6 +24,7 @@ import { radii } from '@/theme/radii';
 import { spacing } from '@/theme/spacing';
 import { springs, springConfig } from '@/theme/motion';
 import { Text } from './Text';
+import { useReducedMotion } from './useReducedMotion';
 
 export interface InputProps extends TextInputProps {
   label: string;
@@ -43,6 +44,7 @@ export function Input({
   multiline,
   ...rest
 }: InputProps) {
+  const reduceMotion = useReducedMotion();
   const [focused, setFocused] = useState(false);
   const [inner, setInner] = useState(defaultValue ?? '');
   const lift = useSharedValue((value ?? defaultValue ?? '').length > 0 ? 1 : 0);
@@ -51,8 +53,12 @@ export function Input({
   const isFloating = focused || text.length > 0;
 
   React.useEffect(() => {
-    lift.value = withSpring(isFloating ? 1 : 0, springConfig(springs.spatialDefault));
-  }, [isFloating, lift]);
+    lift.value = reduceMotion
+      ? isFloating
+        ? 1
+        : 0
+      : withSpring(isFloating ? 1 : 0, springConfig(springs.spatialDefault));
+  }, [isFloating, lift, reduceMotion]);
 
   const labelStyle = useAnimatedStyle(() => ({
     opacity: interpolate(lift.value, [0, 1], [1, 0.72]),
@@ -74,7 +80,7 @@ export function Input({
             onChangeText?.(t);
           }}
           placeholder={label}
-          placeholderTextColor={colors.text3}
+          placeholderTextColor={colors.ink}
           selectionColor={colors.ember}
           cursorColor={colors.ember}
           style={styles.letterInput}
@@ -96,7 +102,7 @@ export function Input({
     >
       {!multiline && (
         <Animated.View pointerEvents="none" style={[styles.labelWrap, labelStyle]}>
-          <Text variant="body" tone="quiet">
+          <Text variant="body" tone="secondary">
             {label}
           </Text>
         </Animated.View>
@@ -120,7 +126,7 @@ export function Input({
         placeholder={multiline ? label : ''}
         selectionColor={colors.ember}
         cursorColor={colors.ember}
-        placeholderTextColor={colors.text3}
+        placeholderTextColor={colors.text2}
         style={[styles.input, multiline && styles.inputMultiline]}
         accessibilityLabel={label}
       />

@@ -28,6 +28,7 @@ import { shopPickCost } from '@/engine/economy/gates';
 import type { InventoryKind, Rarity } from '@/engine/types';
 import { useWalletStore } from '@/state/walletStore';
 import { ItemShape, rarityColor } from './ItemShape';
+import { logger } from '@/services/logger';
 
 const UTILITY_KINDS: InventoryKind[] = [
   'streak_shield',
@@ -46,7 +47,6 @@ export function ShopView() {
   const [rerollOpen, setRerollOpen] = useState(false);
   const [rerollTargets, setRerollTargets] = useState<{ id: string; title: string }[]>([]);
   const [note, setNote] = useState<string | null>(null);
-  const balances = useWalletStore((s) => s.balances);
   const applyDeltas = useWalletStore((s) => s.applyDeltas);
 
   const reload = useCallback(() => {
@@ -101,7 +101,12 @@ export function ShopView() {
       const message = applyInventoryItem(db, kind, today, { questId });
       setNote(message);
     } catch (err) {
-      setNote(err instanceof Error && err.message === 'no_target' ? 'Nothing to reroll right now.' : 'Cannot use that right now.');
+      logger.warn('shop', 'inventory use failed', { error: String(err) });
+      setNote(
+        err instanceof Error && err.message === 'no_target'
+          ? 'Nothing to reroll right now.'
+          : 'Could not use that item. Try again.',
+      );
     }
     setRerollOpen(false);
     reload();

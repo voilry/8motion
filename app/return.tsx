@@ -16,6 +16,7 @@ import { Text } from '@/ui/Text';
 import { Button } from '@/ui/Button';
 import { Numeral } from '@/ui/Numeral';
 import { useProgressStore } from '@/state/progressStore';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 const NUMBER_WORDS = [
   'no',
@@ -40,6 +41,7 @@ function daysMissedLine(days: number): string {
 export default function ReturnScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const params = useLocalSearchParams<{
     days?: string;
     xp?: string;
@@ -67,7 +69,7 @@ export default function ReturnScreen() {
   const stern = mode === 'no_mercy';
 
   return (
-    <Background glow={0.05} active={false}>
+    <Background glow={0.05} active={screenActive}>
       <View
         style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.lg }]}
       >

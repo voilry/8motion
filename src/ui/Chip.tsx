@@ -44,7 +44,9 @@ export function Chip({
   const { onPressIn, onPressOut, animatedStyle } = usePressScale(pressable);
 
   const content = (
-    <Animated.View style={[styles.chip, { backgroundColor: v.bg }, style]}>
+    <Animated.View
+      style={[styles.chip, pressable && styles.chipPressable, { backgroundColor: v.bg }, style]}
+    >
       <Text variant="label" tone={v.tone}>
         {label}
       </Text>
@@ -57,6 +59,7 @@ export function Chip({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled: false }}
         onPress={() => {
           haptics.select();
           onPress();
@@ -75,8 +78,11 @@ const styles = StyleSheet.create({
   chip: {
     alignSelf: 'flex-start',
     paddingHorizontal: 16,
-    height: 36,
+    minHeight: 36,
     borderRadius: radii.full,
     justifyContent: 'center',
+  },
+  chipPressable: {
+    minHeight: 48,
   },
 });

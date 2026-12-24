@@ -47,6 +47,7 @@ import { hydrateFromDatabase } from '@/state/hydrate';
 import { useDayStore } from '@/state/dayStore';
 import { appDayOf } from '@/engine/clock';
 import { logger } from '@/services/logger';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 const MOODS: { value: string; label: string }[] = [
   { value: 'strong', label: 'Strong' },
@@ -83,6 +84,7 @@ type Stage = 0 | 1 | 2 | 3 | 4;
 export default function CompleteDayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const params = useLocalSearchParams<{ date?: string }>();
   const reduceMotion = useReducedMotion();
   const rank = useProgressStore((s) => s.rank);
@@ -217,10 +219,13 @@ export default function CompleteDayScreen() {
 
   if (closeError) {
     return (
-      <Background glow={0.04}>
+      <Background glow={0.04} active={screenActive}>
         <View style={[styles.safe, styles.center, { paddingTop: insets.top }]}>
-          <Text variant="displayM" tone="primary">
-            Nothing to close.
+          <Text variant="displayM" tone="primary" style={styles.headline}>
+            Could not close the day.
+          </Text>
+          <Text variant="body" tone="secondary" style={styles.headline}>
+            Nothing was paid out. Try again from Today.
           </Text>
           <Button label="Back" variant="secondary" onPress={() => router.replace('/(tabs)')} />
         </View>
@@ -230,9 +235,9 @@ export default function CompleteDayScreen() {
 
   if (!result) {
     return (
-      <Background glow={0.04}>
+      <Background glow={0.04} active={screenActive}>
         <View style={[styles.safe, styles.center, { paddingTop: insets.top }]}>
-          <Core state="resting" rank={rank as Rank} size={120} />
+          <Core state="resting" rank={rank as Rank} size={120} active={screenActive} />
         </View>
       </Background>
     );
@@ -240,9 +245,9 @@ export default function CompleteDayScreen() {
 
   if (result.alreadyClosed) {
     return (
-      <Background glow={0.04}>
+      <Background glow={0.04} active={screenActive}>
         <View style={[styles.safe, styles.center, { paddingTop: insets.top }]}>
-          <Text variant="displayM" tone="primary">
+          <Text variant="displayM" tone="primary" style={styles.headline}>
             This day is already closed.
           </Text>
           <Button label="Back" variant="secondary" onPress={() => router.replace('/(tabs)')} />
@@ -264,7 +269,7 @@ export default function CompleteDayScreen() {
   ].filter((part): part is string => part !== null);
 
   return (
-    <Background glow={0.04} active={false}>
+    <Background glow={0.04} active={screenActive}>
       <KeyboardAvoidingView
         style={styles.safe}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -402,7 +407,7 @@ export default function CompleteDayScreen() {
             {/* Stage 4 — planning. */}
             {stage === 4 ? (
               <View style={styles.planning}>
-                <Core state="planning" rank={rank as Rank} size={180} />
+                <Core state="planning" rank={rank as Rank} size={180} active={screenActive} />
                 <Text variant="body" tone="secondary" style={styles.planningLine}>
                   The System is planning.
                 </Text>

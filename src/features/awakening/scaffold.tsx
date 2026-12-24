@@ -19,6 +19,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { Background } from '@/ui/Background';
 import { Core } from '@/ui/core/Core';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 /** Roughly how far into the sequence we are, 0..1. */
 export function sceneProgress(step: number, total: number): number {
@@ -64,8 +65,9 @@ export function SceneScaffold({
   bottom,
 }: SceneScaffoldProps) {
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   return (
-    <Background glow={0.08}>
+    <Background glow={0.08} active={screenActive}>
       <KeyboardAvoidingView
         style={[styles.root, { paddingTop: insets.top }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -80,11 +82,12 @@ export function SceneScaffold({
           showsVerticalScrollIndicator={false}
         >
           {coreSize ? (
-            <View style={styles.coreSlot} importantForAccessibility="no">
+            <View style={styles.coreSlot}>
               <Core
                 state={coreState}
                 rank="E"
                 size={coreSize}
+                active={screenActive}
                 accessibilityLabel="The System, forming"
               />
             </View>

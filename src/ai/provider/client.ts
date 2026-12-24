@@ -236,10 +236,26 @@ function missingFetch(): never {
 }
 
 /** Cheap connectivity + key sanity check for the settings screen. */
+export type ProviderTestErrorCode =
+  | 'bad_request'
+  | 'auth'
+  | 'not_found'
+  | 'rate_limited'
+  | 'server'
+  | 'network'
+  | 'timeout'
+  | 'invalid_response';
+
 export async function testConnection(
   config: ProviderConfig,
   deps: ProviderDeps = {},
-): Promise<{ ok: boolean; latencyMs?: number; error?: string; model?: string }> {
+): Promise<{
+  ok: boolean;
+  latencyMs?: number;
+  error?: string;
+  errorCode?: ProviderTestErrorCode;
+  model?: string;
+}> {
   const started = Date.now();
   try {
     const provider = new ChatProvider({ ...config, timeoutMs: Math.min(config.timeoutMs ?? 30_000, 30_000) }, deps);
@@ -251,6 +267,11 @@ export async function testConnection(
     return { ok: true, latencyMs: Date.now() - started, model: result.model };
   } catch (err) {
     const message = err instanceof ProviderError ? err.message : messageOf(err);
-    return { ok: false, latencyMs: Date.now() - started, error: redact(message, [config.apiKey]) };
+    return {
+      ok: false,
+      latencyMs: Date.now() - started,
+      error: redact(message, [config.apiKey]),
+      errorCode: err instanceof ProviderError ? err.kind : 'network',
+    };
   }
 }

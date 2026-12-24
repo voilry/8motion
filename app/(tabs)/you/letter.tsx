@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { spacing } from '@/theme/spacing';
 import { createExpoMemoryFs } from '@/services/memoryFs';
 import { readLetter, writeLetter } from '@/services/profile';
+import { logger } from '@/services/logger';
 import { Button } from '@/ui/Button';
 import { Input } from '@/ui/Input';
 import { Notice } from '@/ui/Notice';
@@ -40,7 +41,8 @@ export default function LetterScreen() {
       await writeLetter(fs, text);
       setNotice('Saved. The exact text was archived as a dated version.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not save the letter.');
+      logger.warn('letter', 'save failed', { error: String(error) });
+      setNotice('Could not save the letter. Try again.');
     } finally {
       setSaving(false);
     }

@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Stack, usePathname, useRouter, useRootNavigationState } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
@@ -19,8 +19,10 @@ import { spacing } from '@/theme/spacing';
 import { useAppFonts } from '@/ui/fonts';
 import { Text } from '@/ui/Text';
 import { Notice } from '@/ui/Notice';
-import { Core } from '@/ui/core/Core';
-import { getDatabase } from '@/data/db/singleton';
+import { BootError } from '@/ui/BootError';
+import { getDatabase, resetDatabaseSingleton } from '@/data/db/singleton';
+import { createExpoDatabaseRecoveryIo } from '@/services/dbRecoveryFs';
+import { recoverCorruptDatabase } from '@/services/dbRecovery';
 import { PlansRepo } from '@/data/repositories/plans';
 import { reconcileOnOpen, type ReconcileResult } from '@/services/dayLifecycle';
 import { appDayFor } from '@/services/appSettings';
@@ -314,13 +316,36 @@ export default function RootLayout() {
     SplashScreen.hideAsync().catch(() => {});
   }, [ready, navState?.key, bootTarget, router]);
 
+  const retryBoot = useCallback(() => {
+    setBoot({ status: 'booting' });
+    setBootNonce((n) => n + 1);
+  }, []);
+
+  const recoverCorruptBoot = useCallback(async () => {
+    try {
+      resetDatabaseSingleton();
+      recoverCorruptDatabase(createExpoDatabaseRecoveryIo());
+      resetDatabaseSingleton();
+      retryBoot();
+    } catch (err) {
+      logger.error('boot', 'corrupt database recovery failed', { error: String(err) });
+      throw err;
+    }
+  }, [retryBoot]);
+
   if (!ready) {
     // Keep the splash visible; render the plain background behind it.
     return <View style={styles.root} />;
   }
 
   if (boot.status === 'error') {
-    return <BootError onRetry={() => setBootNonce((n) => n + 1)} />;
+    return (
+      <BootError
+        error={boot.error}
+        onRetry={retryBoot}
+        onRecoverCorrupt={recoverCorruptBoot}
+      />
+    );
   }
 
   return (
@@ -378,7 +403,7 @@ export default function RootLayout() {
             message={
               sealedQueue[0]!.title
                 ? `The System stirs — ${sealedQueue[0]!.title}`
-                : 'The System stirs.'
+                : 'A sealed detail is ready.'
             }
             onDone={() => setSealedQueue((q) => q.slice(1))}
           />
@@ -402,55 +427,10 @@ function returnParams(reconcile: ReconcileResult): Record<string, string> {
   };
 }
 
-function BootError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <View style={[styles.root, styles.errorWrap]}>
-      <Core state="resting" size={120} />
-      <Text variant="displayM" tone="primary" style={styles.errorTitle}>
-        Something broke.
-      </Text>
-      <Text variant="body" tone="secondary" style={styles.errorBody}>
-        Your data is safe. Close the app and open it again.
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onRetry}
-        style={({ pressed }) => [styles.retry, pressed && styles.retryPressed]}
-      >
-        <Text variant="label" tone="ink">
-          Try again
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.space,
-  },
-  errorWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-    gap: spacing.base,
-  },
-  errorTitle: {
-    marginTop: spacing.lg,
-  },
-  errorBody: {
-    textAlign: 'center',
-  },
-  retry: {
-    marginTop: spacing.md,
-    backgroundColor: colors.bone,
-    borderRadius: 999,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.sm + 2,
-  },
-  retryPressed: {
-    backgroundColor: colors.boneDim,
   },
   momentTitle: {
     textAlign: 'center',

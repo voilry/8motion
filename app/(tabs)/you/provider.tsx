@@ -17,12 +17,34 @@ import {
   type AiProviderStatus,
 } from '@/services/providerSettings';
 import { createExpoSecureStore } from '@/services/secureStore';
+import { logger } from '@/services/logger';
 import { Button } from '@/ui/Button';
 import { Input } from '@/ui/Input';
 import { Notice } from '@/ui/Notice';
 import { Text } from '@/ui/Text';
 import { Segmented } from '@/ui/Switch';
 import { Group, Note, SettingsScreen } from '@/features/settings/SettingsKit';
+
+function testFailureCopy(code: string | undefined): string {
+  switch (code) {
+    case 'auth':
+      return 'The endpoint rejected the key. Check it and try again.';
+    case 'timeout':
+    case 'network':
+      return 'Could not reach the endpoint. Check the URL and connection, then try again.';
+    case 'not_found':
+      return 'Nothing answered at that URL. Check the base URL and try again.';
+    case 'rate_limited':
+      return 'The endpoint is rate limiting. Wait a moment and try again.';
+    case 'invalid_response':
+      return 'The endpoint did not return a chat reply. Check the model and URL.';
+    case 'server':
+    case 'bad_request':
+      return 'The endpoint rejected the request. Check the model and URL, then try again.';
+    default:
+      return 'Could not reach the endpoint. Check the URL and connection, then try again.';
+  }
+}
 
 export default function ProviderScreen() {
   const db = React.useMemo(() => getDatabase(), []);
@@ -75,7 +97,8 @@ export default function ProviderScreen() {
       setStatus(saved);
       setNotice('Saved.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the provider.');
+      logger.warn('provider', 'save failed', { error: String(err) });
+      setError('Could not save the provider. Check the fields, then try again.');
     } finally {
       setSaving(false);
     }
@@ -87,13 +110,20 @@ export default function ProviderScreen() {
     setError(null);
     try {
       const result = await testProviderConnection(store, { baseUrl, model });
-      setNotice(
-        result.ok
-          ? `Reached ${result.model ?? model}${result.latencyMs != null ? ` in ${result.latencyMs} ms` : ''}.`
-          : (result.error ?? 'The endpoint did not respond.'),
-      );
+      if (result.ok) {
+        setNotice(
+          `Reached ${result.model ?? model}${result.latencyMs != null ? ` in ${result.latencyMs} ms` : ''}.`,
+        );
+      } else {
+        logger.warn('provider', 'test failed', {
+          code: result.errorCode,
+          error: result.error,
+        });
+        setNotice(testFailureCopy(result.errorCode));
+      }
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'The endpoint did not respond.');
+      logger.warn('provider', 'test threw', { error: String(err) });
+      setNotice(testFailureCopy('network'));
     } finally {
       setTesting(false);
     }
@@ -112,7 +142,8 @@ export default function ProviderScreen() {
       setStatus(await readProviderStatus(db, store));
       setNotice('Key cleared.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not clear the key.');
+      logger.warn('provider', 'clear key failed', { error: String(err) });
+      setError('Could not clear the key. Try again.');
     } finally {
       setClearing(false);
     }
@@ -205,11 +236,11 @@ export default function ProviderScreen() {
               onPress={onClearKey}
               disabled={clearing}
               accessibilityRole="button"
+              accessibilityState={{ disabled: clearing }}
               accessibilityLabel={
                 confirmClear ? 'Confirm clearing the saved key' : 'Clear saved key'
               }
               style={({ pressed }) => [styles.clearKey, pressed && styles.clearKeyPressed]}
-              hitSlop={8}
             >
               <Text variant="label" tone="clay">
                 {confirmClear ? 'Tap again to clear the key' : 'Clear saved key'}
@@ -252,7 +283,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   clearKey: {
-    minHeight: 44,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

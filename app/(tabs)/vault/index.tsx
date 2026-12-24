@@ -15,6 +15,7 @@ import { Text } from '@/ui/Text';
 import { GatesView } from '@/features/vault/GatesView';
 import { CodexView } from '@/features/vault/CodexView';
 import { ShopView } from '@/features/vault/ShopView';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 type Section = 'gates' | 'codex' | 'shop';
 
@@ -26,10 +27,11 @@ const SECTIONS: { id: Section; label: string }[] = [
 
 export default function VaultScreen() {
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const [section, setSection] = useState<Section>('gates');
 
   return (
-    <Background glow={0.06} active={false}>
+    <Background glow={0.06} active={screenActive}>
       <View style={[styles.safe, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <Text variant="displayM" tone="primary">
@@ -80,6 +82,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   pill: {
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: radii.full,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,

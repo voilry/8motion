@@ -68,10 +68,10 @@ export function QuestionCard({ question, onDone }: QuestionCardProps) {
     setSubmitting(false);
     setError(
       result.reason === 'quest_running'
-        ? 'Finish the quest first.'
+        ? 'Finish the offered quest first.'
         : result.reason === 'cap_reached'
-          ? 'That is enough for today.'
-          : 'That answer did not take. Try again.',
+          ? 'That is enough questions for today.'
+          : 'The System could not save that answer. Try again.',
     );
   };
 
@@ -87,8 +87,8 @@ export function QuestionCard({ question, onDone }: QuestionCardProps) {
     setSubmitting(false);
     setError(
       result.reason === 'quest_running'
-        ? 'Finish the quest first.'
-        : 'That did not skip. Try again.',
+        ? 'Finish the offered quest first.'
+        : 'The System could not skip that. Try again.',
     );
   };
 
@@ -240,6 +240,11 @@ function SliderControl({
     [width, min, max, onChange],
   );
 
+  const move = (direction: -1 | 1) =>
+    onChange(
+      Math.max(min, Math.min(max, value + direction * Math.max(1, Math.round(span / 20)))),
+    );
+
   return (
     <View style={styles.sliderBlock}>
       <View style={styles.sliderEnds}>
@@ -256,13 +261,23 @@ function SliderControl({
       <GestureDetector gesture={gesture}>
         <View
           onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-          style={styles.sliderTrack}
+          style={styles.sliderTouch}
           accessibilityRole="adjustable"
           accessibilityLabel="Answer on a scale"
           accessibilityValue={{ min, max, now: value }}
+          accessibilityActions={[
+            { name: 'increment', label: 'Higher' },
+            { name: 'decrement', label: 'Lower' },
+          ]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === 'increment') move(1);
+            else if (event.nativeEvent.actionName === 'decrement') move(-1);
+          }}
         >
-          <View style={[styles.sliderFill, { width: `${fraction * 100}%` }]} />
-          <View style={[styles.sliderThumb, { left: `${fraction * 100}%` }]} />
+          <View style={styles.sliderTrack}>
+            <View style={[styles.sliderFill, { width: `${fraction * 100}%` }]} />
+            <View style={[styles.sliderThumb, { left: `${fraction * 100}%` }]} />
+          </View>
         </View>
       </GestureDetector>
     </View>
@@ -311,7 +326,15 @@ function RankingList({
             <Pressable
               accessibilityRole="adjustable"
               accessibilityLabel={`Move ${option}`}
-              accessibilityHint="Drag vertically to reorder"
+              accessibilityHint="Drag or swipe to reorder"
+              accessibilityActions={[
+                { name: 'increment', label: 'Move up' },
+                { name: 'decrement', label: 'Move down' },
+              ]}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === 'increment') moveBy(option, -1);
+                else if (event.nativeEvent.actionName === 'decrement') moveBy(option, 1);
+              }}
               style={[styles.dragHandle, dragging === option && styles.dragHandleActive]}
             >
               <CaretUpDown size={22} color={colors.text1} />
@@ -319,9 +342,6 @@ function RankingList({
           </GestureDetector>
         </View>
       ))}
-      <Text variant="caption" tone="quiet">
-        Drag the handles to put these in order.
-      </Text>
     </View>
   );
 }
@@ -360,6 +380,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  sliderTouch: {
+    minHeight: 48,
+    justifyContent: 'center',
   },
   sliderTrack: {
     height: 32,
@@ -401,8 +425,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dragHandle: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.full,

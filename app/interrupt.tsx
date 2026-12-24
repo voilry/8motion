@@ -32,11 +32,13 @@ import {
 import { syncSystemEyes } from '@/services/nativeWatch';
 import { reconcileNotifications } from '@/services/notifications';
 import { logger } from '@/services/logger';
+import { useScreenActive } from '@/ui/useScreenActive';
 
 export default function InterruptScreen() {
   const { questId } = useLocalSearchParams<{ questId?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const screenActive = useScreenActive();
   const db = useMemo(() => getDatabase(), []);
   const [detail, setDetail] = useState<BoardQuest | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -112,10 +114,16 @@ export default function InterruptScreen() {
   const state = detail?.state;
 
   return (
-    <Background glow={0.14}>
+    <Background glow={0.14} active={screenActive}>
       <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View pointerEvents="none" style={styles.core}>
-          <Core state="quest" rank={rank as Rank} size={340} />
+          <Core
+            state="quest"
+            rank={rank as Rank}
+            size={340}
+            active={screenActive}
+            accessibilityLabel="Interrupt"
+          />
         </View>
         {!loaded ? null : !detail ? (
           <View style={styles.center}>

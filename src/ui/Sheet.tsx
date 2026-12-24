@@ -94,8 +94,19 @@ export function Sheet({
   }));
 
   const body = (
-    <Animated.View style={[styles.sheet, sheetStyle, contentStyle]} accessibilityViewIsModal>
-      {draggable ? <View style={styles.handle} accessibilityLabel={undefined} /> : null}
+    <Animated.View
+      style={[styles.sheet, sheetStyle, contentStyle]}
+      accessibilityViewIsModal
+      accessibilityLabel={accessibilityLabel}
+    >
+      {draggable ? (
+        <View
+          style={styles.handle}
+          accessible={false}
+          importantForAccessibility="no"
+          pointerEvents="none"
+        />
+      ) : null}
       {children}
     </Animated.View>
   );
@@ -104,8 +115,9 @@ export function Sheet({
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityRole={dismissOnBackdrop ? 'button' : undefined}
+          accessibilityLabel={dismissOnBackdrop ? 'Close' : undefined}
+          accessible={dismissOnBackdrop}
           style={StyleSheet.absoluteFill}
           onPress={dismissOnBackdrop ? onClose : undefined}
         />
@@ -117,7 +129,7 @@ export function Sheet({
           </View>
         </GestureDetector>
       ) : (
-        <View style={styles.anchor} pointerEvents="box-none" accessibilityLabel={accessibilityLabel}>
+        <View style={styles.anchor} pointerEvents="box-none">
           {body}
         </View>
       )}
