@@ -37,15 +37,26 @@ documentation. Tag/publish is pending release-device QA (T11.8) and T11.9.
 - Release tooling and docs: CI verification, manual `workflow_dispatch` Expo
   development build (`expo-dev-client`) workflow, manual `workflow_dispatch` release
   APK artifact, tag-triggered signed GitHub Release workflow, `docs/RELEASING.md` and
-  this changelog.
+  this changelog. Both manual Android workflows completed green on `main`
+  (`b483446`) on 2026-12-24; artifacts carry 14-day retention.
+
+### Fixed
+
+- Native `system-eyes` Kotlin module compile errors that broke the first dispatched
+  CI builds: a zero-argument coroutine `AsyncFunction` ambiguity, an invalid
+  `UsageStatsManager` interval constant, a missing `refId` property reference and a
+  `Function` return type mismatch. Full Android compile/package now passes in CI.
 
 ### Known limitations
 
-- No Android device/emulator verification has been performed on the development host:
-  release APK/R8 QA, TalkBack, real 130% font scale, rendered contrast, mid-range
+- No Android device/emulator verification has been performed: the 2026-12-24 CI release
+  artifact was built and packaged by CI but not launched on a device. Release APK/R8
+  runtime QA, TalkBack, real 130% font scale, rendered contrast, mid-range
   performance/cold start, native Kotlin/Health/OEM behavior, real notification taps,
   WorkManager execution and reboot/time-change restoration remain open.
-- APK size target (80 MB) was exceeded by the pre-model release APK (~132 MB) and has not
-  been re-measured with the bundled model.
+- APK size target (80 MB) is exceeded by the current CI release artifact: `app-release.apk`
+  is ~159 MB uncompressed (~80 MB as the uploaded artifact zip; largest entries are the
+  ONNX Runtime native libraries and the bundled model). No release keystore secrets are
+  configured, so this artifact is debug-signed and must not be published.
 - Export is one-way; no import/restore path ships in 0.1.0.
 - Auto-run is off by default and best effort.

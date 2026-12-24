@@ -75,6 +75,8 @@ gh workflow run build-apk.yml
 
 The workflow runs `expo prebuild`, `:app:assembleRelease`, and uploads the APK as the
 `8motion-apk` artifact with 14-day retention. It does not create a GitHub Release.
+Without the four keystore secrets it falls back to debug signing; the artifact is only
+for testing until the owner adds the secrets (§2).
 
 ## 5. Cut a release
 
@@ -146,3 +148,20 @@ cd android && ./gradlew :app:assembleRelease
   lands on `main`.
 - `CHANGELOG.md` is the curated summary; GitHub's release notes are auto-generated
   from commits, so copy the changelog entry into the release description if desired.
+
+## 9. What has been verified so far
+
+Two `workflow_dispatch` runs on 2026-12-24 on `main` (commit `b483446`) completed
+successfully:
+
+- **Build Dev Client** (run `51521006151`): `expo prebuild`, Gradle `assembleDebug`,
+  artifact `8motion-dev-apk` (~107 MB zip; `app-debug.apk` ≈257 MB uncompressed).
+- **Build APK** (run `51521013483`): `expo prebuild`, release R8 build
+  (`assembleRelease`, ~20 min), artifact `8motion-apk` (~80 MB zip;
+  `app-release.apk` ≈159 MB uncompressed, `classes.dex` minified to ~9 MB).
+
+Before those runs, the same workflows exposed native Kotlin compile errors in
+`modules/system-eyes`; those were fixed in `b483446`. No Android device or emulator
+was attached: **the APK was built and packaged by CI but not launched on a device.**
+The repository currently has no release keystore secrets, so the `8motion-apk` artifact
+is debug-signed (see §4 and §6) and must not be published as a release.
