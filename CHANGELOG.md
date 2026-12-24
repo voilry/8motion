@@ -34,8 +34,10 @@ documentation. Tag/publish is pending release-device QA (T11.8) and T11.9.
 - Design system and accessibility groundwork: tokens/springs, Core and shared components,
   ambient motion pausing off-focus/background/reduced-motion, 48dp/56dp touch targets,
   sentence-case copy audit and design lint.
-- Release tooling and docs: CI verification, manual `workflow_dispatch` APK artifact,
-  tag-triggered signed GitHub Release workflow, `docs/RELEASING.md` and this changelog.
+- Release tooling and docs: CI verification, manual `workflow_dispatch` Expo
+  development build (`expo-dev-client`) workflow, manual `workflow_dispatch` release
+  APK artifact, tag-triggered signed GitHub Release workflow, `docs/RELEASING.md` and
+  this changelog.
 
 ### Known limitations
 

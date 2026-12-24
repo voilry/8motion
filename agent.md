@@ -226,7 +226,7 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 │  ├─ models/                       minilm int8 .onnx and vocab.txt
 │  └─ memory-seed/                  core/ files bundled with the app (identity, rules, personas)
 ├─ scripts/                         check-design.ts, verify scripts
-├─ .github/workflows/               ci.yml, build-apk.yml, release.yml
+├─ .github/workflows/               ci.yml, build-dev.yml, build-apk.yml, release.yml
 ├─ app.config.ts  babel.config.js  metro.config.js  tsconfig.json  eslint.config.js  jest.config.js  package.json
 └─ .gitignore                       android/ ios/ .expo/ node_modules/ *.keystore *.jks .env*
 ```
@@ -440,7 +440,8 @@ No state libraries beyond zustand, no UI kits (Paper, NativeBase, etc.), no CSS-
 | `plugins/withReleaseSigning.js` | Injects env-gated release signing into app/build.gradle | done (T0.10) |
 | `plugins/withProguardRules.js` | Idempotent R8 keep block for system-eyes, ONNX Runtime and Health Connect | done (T8.13 code) |
 | `.github/workflows/ci.yml` | Doctor, typecheck, lint, design check, tests on PR/push | done (T0.8) |
-| `.github/workflows/build-apk.yml` | Manual-dispatch APK artifact (D-039) | done (T0.9) |
+| `.github/workflows/build-dev.yml` | Manual-dispatch Expo development build (`expo-dev-client`) debug APK artifact (D-039, D-084) | done (T0.7 workflow; device launch open) |
+| `.github/workflows/build-apk.yml` | Manual-dispatch release APK artifact (D-039) | done (T0.9) |
 | `.github/workflows/release.yml` | Tag `v*.*.*` → signed APK on a GitHub Release | done (T0.10) |
 | `modules/system-eyes/src/index.ts` | Typed Expo facade + unavailable fallback, budget/watch contracts | done (T8.1 code) |
 | `modules/system-eyes/android/.../SystemEyesModule.kt` | Native bridge: usage digest, watcher lifecycle, rules/budget/candidates, drain+ack, system settings helpers | done (T8.1/T8.11 code; Android compile open) |
@@ -951,53 +952,11 @@ A config plugin that edits the generated `app/build.gradle`: adds a `release` si
 
 **`.github/workflows/ci.yml`**: on pull request and push. Steps: checkout, Node 22 with npm cache, `npm ci`, `npx expo-doctor`, `npm run typecheck`, `npm run lint`, `npm run check:design`, `npm test -- --ci`.
 
-**`.github/workflows/build-apk.yml`**: manual only (`workflow_dispatch`) — push builds were removed (D-039).
+**`.github/workflows/build-dev.yml`**: manual only (`workflow_dispatch`, D-039/D-084). Builds the Expo development build with `expo-dev-client` autolinked from CNG: `npm ci`, `npx expo prebuild --platform android --no-install --clean`, then `./gradlew :app:assembleDebug --no-daemon` (the same debug variant `expo run:android` builds). Uploads `android/app/build/outputs/apk/debug/*.apk` as `8motion-dev-apk` (14 days); no release secrets needed. It does not run on push.
 
-```yaml
-name: Build APK
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-concurrency:
-  group: build-apk-${{ github.ref }}
-  cancel-in-progress: true
-jobs:
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      ANDROID_VERSION_CODE: ${{ github.run_number }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
-      - run: npm ci
-      - run: npx expo prebuild --platform android --no-install --clean
-      - name: Decode keystore
-        if: env.KEYSTORE_B64 != ''
-        run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-      - name: Assemble release APK
-        working-directory: android
-        run: ./gradlew :app:assembleRelease --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: the-system-apk
-          path: android/app/build/outputs/apk/release/*.apk
-          retention-days: 14
-```
+**`.github/workflows/build-apk.yml`**: manual only (`workflow_dispatch`) — push builds were removed (D-039). Builds the release variant, env-gates the release keystore decode, and uploads `android/app/build/outputs/apk/release/*.apk` as `8motion-apk` (14 days).
 
-**`.github/workflows/release.yml`**: on push of tags `v*.*.*`. Same build steps, then publish a GitHub Release with the APK attached (for example with `softprops/action-gh-release`, with `permissions: contents: write`). Generate notes from commits.
+**`.github/workflows/release.yml`**: on push of tags `v*.*.*`. Same prebuild/release steps, then publishes a GitHub Release with the APK attached (`softprops/action-gh-release`, `permissions: contents: write`) and generated notes.
 
 Notes for the agent:
 - If Gradle cannot find the NDK, read the NDK version from the generated Android project and install it explicitly with `sdkmanager`. Don't hardcode a version from memory.
@@ -1047,7 +1006,7 @@ Every task also implies: tests where logic exists, `npm run verify` passes, file
 - [x] **T0.4 Tooling config.** `tsconfig` strict with `@/*` alias; ESLint (`eslint-config-expo`) with the rule banning RN/Expo imports in `src/engine/**`; Prettier; Jest (`jest-expo`, plain node environment for `src/engine`); npm scripts from 6.3. **Done when:** `npm run verify` runs (even with no tests yet) and passes.
 - [x] **T0.5 `app.config.ts`** per 6.1 with dynamic `versionCode`. Create the three local plugins as minimal working stubs (`withSystemEyes`, `withReleaseSigning`, `withProguardRules`). **Done when:** `npx expo prebuild -p android --clean` succeeds.
 - [x] **T0.6 Repo hygiene.** `.gitignore` per 5.1, folder skeleton from 5.1 with empty index files only where needed, `docs/RELEASING.md` stub. **Done when:** `git status` shows no generated or secret files.
-- [ ] **T0.7 First dev build.** `npx expo run:android` installs a development build and runs on a device or emulator. **Done when:** the app launches with the Space background color and no red screens.
+- [ ] **T0.7 First dev build.** `npx expo run:android` installs a development build and runs on a device or emulator. **Done when:** the app launches with the Space background color and no red screens. — Manual `build-dev.yml` now builds the Expo development build (`expo-dev-client` autolinked via CNG, debug variant as `8motion-dev-apk`). Installing/launching it on a phone and `npx expo run:android` run remain unverified on this host.
 - [x] **T0.8 CI workflow** `ci.yml` (17.4). **Done when:** a push runs install, doctor, typecheck, lint, design check, tests, all green.
 - [x] **T0.9 APK workflow** `build-apk.yml` (17.4) producing an APK artifact (debug-signed when no secrets). **Done when:** a manual run uploads an installable APK that launches.
 - [ ] **T0.10 Release signing and release workflow.** Implement `withReleaseSigning`, write `docs/RELEASING.md` (keytool command, base64 encoding, the four secrets, backup warning), add `release.yml` for `v*.*.*` tags. **Done when:** with secrets present, the artifact is signed with the release key (verify with `apksigner verify`), and without secrets the build still works.
@@ -1373,6 +1332,7 @@ Format: ID, decision, reason. Add new rows as you decide things. Defaults below 
 | D-081 | Database open runs `PRAGMA quick_check` plus corruption-error classification through `initializeDatabase`; damage surfaces as `DatabaseCorruptionError`. Boot offers backup-then-guided-reset: all present `8motion.db` files and sidecars are copied to `documents/db-backups/<sortable timestamp>/` before any delete begins, backup failure leaves every file untouched, delete failure reports that backup exists, and the user confirms the reset before it runs | A damaged database must never be silently deleted or reset without a recoverable copy, and the user must understand what happened and what will be cleared |
 | D-082 | Ambient Skia/Reanimated motion runs only when the screen is focused, the app is foregrounded and reduced motion is off (`ambientMotionActive` via `useScreenActive`/`useAppActive`); screens pass `active` to `Background` and `Core`, and inactive/reduced-motion states snap Core morphs to their target instead of animating. Interactive touch targets are at least 48dp (56dp for primary actions) across shared primitives and screen-specific controls | Design.md 17 requires motion to pause off-screen or backgrounded and accessibility targets to stay reachable; ambient animation must never burn frames or ignore reduce-motion |
 | D-083 | Privacy/security audit confirms: API key lives only in secure store and is sent only in the provider's `Authorization` header; provider error text and the in-memory logger redact key-shaped values before storage; usage/health digest inputs require opt-in and the digest/user-message builder accepts only the ten usage category labels (package-shaped values are dropped); export/reset never read secure store. Evidence is `privacyAudit.test.ts`, `digest.ts`, `provider/client.ts` and `logger.ts`. Inspection is code/unit-level; no live third-party provider call or Android network capture was performed | Secrets, raw package names and raw app lists must never leave the device or persist in logs/backups; the claim must state its verification boundary |
+| D-084 | The Expo development build workflow (`build-dev.yml`) is manual-only and builds via Expo's CNG pipeline: `expo prebuild` autolinks `expo-dev-client`, then the generated debug variant (`:app:assembleDebug`, the variant `expo run:android` builds) is uploaded as `8motion-dev-apk`. No release signing secrets or custom dev-client code are used; `build-apk.yml` remains the manual release-variant workflow | User asked for Android Expo dev build + APK workflows and explicitly required the dev build to use Expo rather than a custom setup; keeping both manual preserves D-039 |
 
 ---
 
@@ -1405,7 +1365,7 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 ### 23.1 Phase status
 | Phase | Scope | Status | Last updated |
 |---|---|---|---|
-| 0 | Bootstrap and infrastructure | CI green, APK builds (T0.7 + T0.10 with-secrets await a device/owner) | 2026-12-12 |
+| 0 | Bootstrap and infrastructure | CI green; manual release APK (`build-apk.yml`) and Expo dev-client (`build-dev.yml`) workflows configured; T0.7 on-device launch + T0.10 signed release await a device/owner | 2026-12-24 |
 | 1 | Theme and design system | code complete (T1.1–T1.14 incl. Dock tab wiring; on-device visual QA pending — no device on host) | 2026-12-15 |
 | 2 | Domain and engine | done — 279 tests green; on-device n/a (pure TS) | 2026-12-13 |
 | 3 | Data and memory | done — 369 tests green (memory tree seeded/verified, repos + atomic transactions, zustand boot hydration); on-device boot check pending | 2026-12-13 |
@@ -1419,6 +1379,25 @@ Don't stop work for these. Make the default choice, log it above, and continue. 
 | 11 | Hardening and release (M4) | code/audit complete with device/release acceptance open (T11.3/T11.5/T11.6/T11.7/T11.10 checked; 725 tests / 85 suites + 14-day sim green; typecheck/lint/design/memory checks green; SDK patch versions aligned, clean prebuild and doctor 20/20 green). T11.1/T11.2/T11.4 device QA, T11.8 release APK QA and T11.9 tag/publish await an Android SDK/device; no APK build or device verification claimed | 2026-12-24 |
 
 ### 23.2 Session log (append, newest first)
+```
+Date: 2026-12-24 (session 2)
+Worked on (task ids): T0.7 build workflow, T0.9/T0.10 docs alignment
+Done: Added manual `build-dev.yml` for the Expo development build:
+  `expo prebuild` (CNG/autolinked `expo-dev-client`) + generated debug variant
+  `:app:assembleDebug`, uploaded as `8motion-dev-apk` (14-day retention); no
+  release secrets needed. Kept `build-apk.yml` as the manual release APK
+  workflow and documented the dev build flow (install artifact + `npx expo
+  start --dev-client`) in `docs/RELEASING.md`, file map, D-084 and changelog.
+  Fixed stale push trigger snippet in agent.md §17.4; both build workflows
+  stay manual per D-039. Verified workflow YAML parses, a clean Expo prebuild
+  still emits the exp+8motion dev-client scheme, and `npm run verify` is
+  green (85 suites / 725 tests).
+Problems / blockers:
+  - No Android device/emulator on host; installing/launching the dev client
+    artifact and T0.7 acceptance remain open. No APK build was triggered.
+Next: build and install the dev client on a device, then complete remaining
+  device/release QA.
+```
 ```
 Date: 2026-12-24
 Worked on (task ids): T11.3, T11.5, T11.6, T11.7, T11.10 (checked); T11.1/T11.2/T11.4 static hardening only; T11.8/T11.9 open
@@ -1835,6 +1814,8 @@ npx expo install <pkg>              install an SDK-compatible version
 npx expo prebuild -p android --clean   regenerate android/
 npx expo run:android                build and run a development build
 npx expo start --dev-client         start Metro for the dev build
+gh workflow run build-dev.yml       build the manual Expo dev client artifact
+gh workflow run build-apk.yml       build the manual release APK artifact
 npx expo run:android --variant release   test a release build locally
 cd android && ./gradlew :app:assembleRelease   build the release APK (after prebuild)
 adb install -r path/to/app-release.apk

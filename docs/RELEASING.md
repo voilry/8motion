@@ -43,7 +43,26 @@ Repo → Settings → Secrets and variables → Actions → New repository secre
 
 Never commit the keystore or these values. `.gitignore` covers `*.keystore` / `*.jks`.
 
-## 3. Build an APK without publishing (manual)
+## 3. Build an Expo development build (manual)
+
+`.github/workflows/build-dev.yml` is **manual only** (`workflow_dispatch`). It
+builds the Expo development build with `expo-dev-client` autolinked from the
+generated native project (`expo prebuild` + the debug variant that
+`expo run:android` uses). No release keystore or secrets are required.
+
+From the Actions UI (**Build Dev Client → Run workflow**) or:
+
+```bash
+gh workflow run build-dev.yml
+```
+
+The workflow uploads `android/app/build/outputs/apk/debug/*.apk` as the
+`8motion-dev-apk` artifact with 14-day retention. Install that APK on the phone,
+then run `npx expo start --dev-client` on a computer on the same network (use
+`--tunnel` if needed) to load the JS bundle from Metro. It is a development
+client, not a standalone release APK.
+
+## 4. Build a release APK without publishing (manual)
 
 `.github/workflows/build-apk.yml` is **manual only** (`workflow_dispatch`). Pushing
 to `main` runs verification in `ci.yml`; it does **not** build an APK.
@@ -57,7 +76,7 @@ gh workflow run build-apk.yml
 The workflow runs `expo prebuild`, `:app:assembleRelease`, and uploads the APK as the
 `8motion-apk` artifact with 14-day retention. It does not create a GitHub Release.
 
-## 4. Cut a release
+## 5. Cut a release
 
 1. **Run the host checks:**
 
@@ -93,7 +112,7 @@ The workflow runs `expo prebuild`, `:app:assembleRelease`, and uploads the APK a
    Do not publish a debug-signed APK as a release; add the secrets and re-run the tag
    workflow after fixing them.
 
-## 5. Verify what you shipped
+## 6. Verify what you shipped
 
 ```bash
 # signed with the release key?
@@ -106,7 +125,7 @@ Expect the certificate subject you entered at `keytool` time. If it shows the AO
 certificate (`CN=Android Debug, O=Android, C=US`), the secrets were not picked up —
 the build fell back to debug signing.
 
-## 6. Local release build (optional)
+## 7. Local release build (optional)
 
 Requires the Android SDK and JDK 17:
 
@@ -119,7 +138,7 @@ npx expo prebuild -p android --clean
 cd android && ./gradlew :app:assembleRelease
 ```
 
-## 7. Versioning
+## 8. Versioning
 
 - `version` in `package.json` is the human-facing version (surfaced as `versionName`).
 - `ANDROID_VERSION_CODE` (CI run number) is the monotonically increasing `versionCode`.
