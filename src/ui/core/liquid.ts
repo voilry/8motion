@@ -16,6 +16,7 @@ export interface WaveSpec {
 
 /** Width of the visible flat liquid line at a given height offset from center. */
 function halfWidthAt(y: number, r: number): number {
+  'worklet';
   const inner = r * r - y * y;
   return inner <= 0 ? 0 : Math.sqrt(inner);
 }
@@ -25,7 +26,10 @@ function halfWidthAt(y: number, r: number): number {
  * mapped onto the vertical span of the circle). The line follows a sine wave and
  * is clipped by the Core outline at render time, so we only need the wave itself.
  */
-export function liquidSurface({ radius, fill, phase, amplitude = 0.035 }: WaveSpec): { x: number; y: number }[] {
+export function liquidSurface(spec: WaveSpec): { x: number; y: number }[] {
+  'worklet';
+  const { radius, fill, phase } = spec;
+  const amplitude = spec.amplitude === undefined ? 0.035 : spec.amplitude;
   const clamped = Math.min(1, Math.max(0, fill));
   const y = radius - clamped * 2 * radius; // fill=1 -> top (−r), fill=0 -> bottom (+r)
   const amp = amplitude * radius * (0.6 + 0.4 * (1 - clamped)); // calmer near full
@@ -46,11 +50,13 @@ export function liquidSurface({ radius, fill, phase, amplitude = 0.035 }: WaveSp
  * to be rendered as a filled path (clipped by the Core outline).
  */
 export function liquidBody(spec: WaveSpec): { x: number; y: number }[] {
+  'worklet';
   const surface = liquidSurface(spec);
   const bottom = spec.radius * 1.2;
   return [...surface, { x: surface[surface.length - 1].x, y: bottom }, { x: surface[0].x, y: bottom }];
 }
 
 export function clampFill(v: number): number {
+  'worklet';
   return Math.min(1, Math.max(0, v));
 }

@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { clampFill, liquidBody, liquidSurface } from './liquid';
 
 const base = { radius: 100, fill: 0.5, phase: 0 };
@@ -42,5 +44,15 @@ describe('clampFill', () => {
     expect(clampFill(-0.5)).toBe(0);
     expect(clampFill(0.5)).toBe(0.5);
     expect(clampFill(2)).toBe(1);
+  });
+});
+
+describe('worklet directives', () => {
+  it('marks liquid math helpers callable from the Core UI-runtime worklet', () => {
+    const source = fs.readFileSync(path.join(__dirname, 'liquid.ts'), 'utf8');
+    for (const name of ['halfWidthAt', 'liquidSurface', 'liquidBody', 'clampFill']) {
+      const match = new RegExp(`function\\s+${name}\\b[\\s\\S]{0,500}?\\{\\s*'worklet';`).test(source);
+      expect({ name, worklet: match }).toEqual({ name, worklet: true });
+    }
   });
 });
