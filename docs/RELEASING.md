@@ -76,7 +76,8 @@ gh workflow run build-apk.yml
 The workflow runs `expo prebuild`, `:app:assembleRelease`, and uploads the APK as the
 `8motion-apk` artifact with 14-day retention. It does not create a GitHub Release.
 Without the four keystore secrets it falls back to debug signing; the artifact is only
-for testing until the owner adds the secrets (§2).
+for testing until the owner adds the secrets (§2). The APK contains native libraries for
+`arm64-v8a` only (D-086), so install it on a 64-bit Android device.
 
 ## 5. Cut a release
 
@@ -151,17 +152,29 @@ cd android && ./gradlew :app:assembleRelease
 
 ## 9. What has been verified so far
 
-Two `workflow_dispatch` runs on 2026-12-24 on `main` (commit `b483446`) completed
-successfully:
+Two `workflow_dispatch` runs on 2026-12-26 on `main` (commit `5f1cf9c`) completed
+successfully after the startup crash/ABI fix:
 
-- **Build Dev Client** (run `51521006151`): `expo prebuild`, Gradle `assembleDebug`,
-  artifact `8motion-dev-apk` (~107 MB zip; `app-debug.apk` ≈257 MB uncompressed).
-- **Build APK** (run `51521013483`): `expo prebuild`, release R8 build
-  (`assembleRelease`, ~20 min), artifact `8motion-apk` (~80 MB zip;
-  `app-release.apk` ≈159 MB uncompressed, `classes.dex` minified to ~9 MB).
+- **Build APK** (run `51929297229`, 16m38s): `expo prebuild` and Gradle release R8
+  build (`assembleRelease`), artifact `8motion-apk` (54.7 MB zip; `app-release.apk`
+  112.1 MB / 106.9 MiB uncompressed, `classes.dex` 9.4 MB, `lib/arm64-v8a` only).
+- **Build Dev Client** (run `51929302603`, 10m36s): `expo prebuild`, Gradle
+  `assembleDebug`, artifact `8motion-dev-apk` (72.7 MB zip; `app-debug.apk` 176.1 MB
+  uncompressed, `arm64-v8a` only).
 
-Before those runs, the same workflows exposed native Kotlin compile errors in
-`modules/system-eyes`; those were fixed in `b483446`. No Android device or emulator
-was attached: **the APK was built and packaged by CI but not launched on a device.**
-The repository currently has no release keystore secrets, so the `8motion-apk` artifact
-is debug-signed (see §4 and §6) and must not be published as a release.
+CI verification (`ci.yml` run `51929294123`) is green on that commit; the local
+`npm run verify` passed 87 test suites / 728 tests. The startup crash fix addresses
+`onnxruntime-react-native`'s legacy `unimodule.json` blocking native autolinking and
+loads the binding lazily (D-086).
+
+The previous `workflow_dispatch` runs on 2026-12-24 (`b483446`) were also green:
+`build-apk.yml` run `51521013483` (`8motion-apk` ~80 MB zip; `app-release.apk`
+~159 MB uncompressed) and `build-dev.yml` run `51521006151` (`8motion-dev-apk` ~107 MB
+zip; `app-debug.apk` ~257 MB). Before those runs, the workflows exposed native Kotlin
+compile errors in `modules/system-eyes`, fixed in `b483446`.
+
+No Android device or emulator was attached: **the APK was built and packaged by CI
+and its archive inspected, but not launched on a device.** The repository currently
+has no release keystore secrets, so the `8motion-apk` artifact is debug-signed (see
+§4 and §6) and must not be published as a release. The release APK targets only
+`arm64-v8a` (installing on a 64-bit Android device is required).

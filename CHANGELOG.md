@@ -38,7 +38,8 @@ documentation. Tag/publish is pending release-device QA (T11.8) and T11.9.
   development build (`expo-dev-client`) workflow, manual `workflow_dispatch` release
   APK artifact, tag-triggered signed GitHub Release workflow, `docs/RELEASING.md` and
   this changelog. Both manual Android workflows completed green on `main`
-  (`b483446`) on 2026-12-24; artifacts carry 14-day retention.
+  (`b483446`) on 2026-12-24 and again on `5f1cf9c` on 2026-12-26 (runs `51929297229`
+  release and `51929302603` dev); artifacts carry 14-day retention.
 
 ### Fixed
 
@@ -46,17 +47,31 @@ documentation. Tag/publish is pending release-device QA (T11.8) and T11.9.
   CI builds: a zero-argument coroutine `AsyncFunction` ambiguity, an invalid
   `UsageStatsManager` interval constant, a missing `refId` property reference and a
   `Function` return type mismatch. Full Android compile/package now passes in CI.
+- Release APK startup crash caused by `onnxruntime-react-native`'s legacy
+  `unimodule.json` being claimed by Expo autolinking as an empty module, which kept
+  `OnnxruntimePackage` out of React Native's generated package list; the native binding
+  then installed itself at JS bundle evaluation with an undefined native module.
+  patch-package now removes the legacy marker so React Native autolinks the package, and
+  the ONNX Runtime binding loads lazily on first embedding build with lexical fallback.
+
+### Changed
+
+- Release APK native libraries target `arm64-v8a` only (removed `armeabi-v7a`) to reduce
+  the APK size while preserving on-device embeddings.
 
 ### Known limitations
 
-- No Android device/emulator verification has been performed: the 2026-12-24 CI release
-  artifact was built and packaged by CI but not launched on a device. Release APK/R8
-  runtime QA, TalkBack, real 130% font scale, rendered contrast, mid-range
-  performance/cold start, native Kotlin/Health/OEM behavior, real notification taps,
-  WorkManager execution and reboot/time-change restoration remain open.
-- APK size target (80 MB) is exceeded by the current CI release artifact: `app-release.apk`
-  is ~159 MB uncompressed (~80 MB as the uploaded artifact zip; largest entries are the
-  ONNX Runtime native libraries and the bundled model). No release keystore secrets are
-  configured, so this artifact is debug-signed and must not be published.
+- No Android device/emulator verification has been performed: the 2026-12-26 CI
+  release artifact (`5f1cf9c`, run `51929297229`) was built and packaged by CI but not
+  launched on a device. Release APK/R8 runtime QA, TalkBack, real 130% font scale,
+  rendered contrast, mid-range performance/cold start, native Kotlin/Health/OEM
+  behavior, real notification taps, WorkManager execution and reboot/time-change
+  restoration remain open.
+- APK size target (80 MB) is still exceeded by the current CI release artifact:
+  `app-release.apk` is 112.1 MB / 106.9 MiB uncompressed (54.7 MB as the uploaded
+  artifact zip), down from ~159 MB / ~80 MB after targeting `arm64-v8a` only. Largest
+  entries remain ONNX Runtime native libraries (~36.3 MB) and the bundled model
+  (~23.0 MB). No release keystore secrets are configured, so this artifact is
+  debug-signed and must not be published.
 - Export is one-way; no import/restore path ships in 0.1.0.
 - Auto-run is off by default and best effort.
