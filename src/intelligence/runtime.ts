@@ -1,5 +1,4 @@
 import { File } from 'expo-file-system';
-import { InferenceSession as OrtInferenceSession, Tensor } from 'onnxruntime-react-native';
 import type { SqlDatabase } from '../data/db/driver';
 import { SettingsRepo } from '../data/repositories/settings';
 import type { MemoryFs } from '../ai/memory/fs';
@@ -16,10 +15,24 @@ import { createIntelligence } from './service';
 import { WordPieceTokenizer } from './tokenizer';
 import type { Intelligence, TextEmbedder } from './types';
 
+type OrtModule = typeof import('onnxruntime-react-native');
+
+/**
+ * Load the native ONNX binding only when embeddings are actually built.
+ * Requiring it at bundle evaluation calls native module install immediately,
+ * so a missing or broken native package would take down app boot before the
+ * root layout can fall back to lexical embeddings.
+ */
+function loadOrtModule(): OrtModule {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('onnxruntime-react-native') as OrtModule;
+}
+
 async function loadNativeEmbedder(): Promise<TextEmbedder> {
   const paths = await prepareBundledModel();
   const vocab = await new File(paths.vocabPath).text();
   const tokenizer = new WordPieceTokenizer(vocab);
+  const { InferenceSession: OrtInferenceSession, Tensor } = loadOrtModule();
   const embedder = await createEmbedder({
     modelPath: paths.modelPath,
     tokenizer,

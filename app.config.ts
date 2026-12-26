@@ -54,7 +54,8 @@ const config: ExpoConfig = {
         android: {
           minSdkVersion: 26,
           usesCleartextTraffic: false,
-          buildArchs: ['armeabi-v7a', 'arm64-v8a'],
+          // Android-only release ships one ABI: halves native library payload.
+          buildArchs: ['arm64-v8a'],
           enableMinifyInReleaseBuilds: true,
         },
       },
